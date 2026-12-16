@@ -558,9 +558,8 @@
       writing-mode: vertical-rl; text-orientation: upright; font-weight: 900; letter-spacing: .05em; white-space: nowrap;
       font-size: min(calc(var(--uw) * .5), calc(var(--ph) * .78 / var(--len, 6))); color: var(--base);
     }
-    #displayStage .col.won .nameplate { outline-color: var(--text); }
+    #displayStage:not([data-rule="timerace"]) .col.won .nameplate { outline-color: var(--text); }   /* タイムレースでは白枠を出さない */
     #displayStage .col.reach .nameplate { outline-color: var(--accent); }
-    #displayStage .col.champ .nameplate { outline-color: var(--text); }
     #displayStage .col.fail .nameplate { background: var(--line); }
     #displayStage .col.fail .nm { color: var(--muted); }
     #displayStage .stamp { position: absolute; left: 50%; top: 50%; display: none; white-space: nowrap; font-size: calc(var(--uw) * .3); font-weight: 900; letter-spacing: .12em; color: var(--accent); transform: translate(-50%,-50%) rotate(-14deg); background: var(--base); padding: .2em .5em; }
@@ -698,7 +697,7 @@
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
       <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-16 (26)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-16 (27)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
@@ -1902,10 +1901,8 @@
       // =====================================================================
       const SCENE_W = 1600, SCENE_H = 900;
       const CENTER = [800, 440];
-      const NOZZLES = [
-        { x: 330, y: 262, side: -1 }, { x: 330, y: 650, side: -1 },
-        { x: 1270, y: 262, side: 1 }, { x: 1270, y: 650, side: 1 },
-        { x: 585, y: 236, side: 0 }, { x: 1015, y: 236, side: 0 }
+      const NOZZLES = [            // 蒸気の吹き出し口は中央の斜め下の二つだけ
+        { x: 330, y: 650, side: -1 }, { x: 1270, y: 650, side: 1 }
       ].map(n => {
         const ang = Math.atan2(CENTER[1] - n.y, CENTER[0] - n.x);
         return Object.assign(n, { ang, bx: n.x - Math.cos(ang) * 118, by: n.y - Math.sin(ang) * 118 });
@@ -2458,7 +2455,7 @@
         let last = performance.now(), t = 0;
         const src = NOZZLES.map((n, i) => ({ n, acc: 0, ph: i * 1.3 }));
         let swirlAcc = 0, mistAcc = 0, leakAcc = 0, impact = false;
-        const leaks = [[70, 420], [1530, 560], [330, 262], [1270, 650]];
+        const leaks = [[228, 470], [1372, 470]];   // バルブの継ぎ目から漏れる細い蒸気
         const spawn = (o) => { if (parts.length < 1200) parts.push(Object.assign({ age: 0, sq: 1, rot: rnd() * 6.28, vr: (rnd() - .5) * 1.4, spr: (rnd() * 4) | 0, seed: rnd() * 100 }, o)); };
         function emit(dt) {
           const burst = t < 1.4 ? 2.2 : 1;
