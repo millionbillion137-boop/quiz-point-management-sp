@@ -1,0 +1,2652 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" id="metaTheme" content="#ffffff" />
+  <script>
+    // 表示テーマ（ライト／ナイトモード）を描画前に決める。この端末だけの設定で、同期はされない。
+    (function () {
+      var t = 'light';
+      try {
+        var q = new URLSearchParams(location.search).get('theme');
+        var saved = localStorage.getItem('quiz_theme');
+        t = (q === 'dark' || q === 'light') ? q : (saved === 'dark' ? 'dark' : 'light');
+      } catch (e) {}
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <title>クイズ得点管理</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    /* ===== ライト（白基調）：標準 ===== */
+    :root, :root[data-theme="light"] {
+      color-scheme: light;
+      --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
+      --fw: 500;
+      --bg: #ffffff;
+      --panel: #ffffff;
+      --panel-2: #fafafa;
+      --text: #262626;
+      --muted: #6b7280;
+      --border: #d4d4d8;
+      --accent: #ffffff;
+      --accent-strong: #262626;
+      --ok: #3b82c4;
+      --ng: #262626;
+      --warn: #fff3b0;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.07);
+      --hover-filter: brightness(0.96);
+      --btn-bd: 1px solid #d4d4d8;
+      --btn-ok-bg: #ffffff;     --btn-ok-fg: #262626;
+      --btn-blue-bg: #ffffff;   --btn-blue-fg: #262626;
+      --btn-ng-bg: #262626;     --btn-ng-fg: #ffffff;
+      --btn-accent-bg: #ffffff; --btn-accent-fg: #262626;
+      --btn-warn-bg: #fff3b0;   --btn-warn-fg: #262626;
+      --btn-o-bg: #cfe8fb;      --btn-o-fg: #1e3a5f;
+      --btn-x-bg: #f9c9c9;      --btn-x-fg: #7a1f1f;
+      --btn-room-bg: #e5e7eb;   --btn-room-fg: #262626;
+      --btn-start-bg: #e5e7eb;  --btn-start-fg: #262626;
+      --badge-out-bg: #262626;  --badge-out-fg: #ffffff;
+      --badge-win-bg: #cfe8fb;  --badge-win-fg: #1e3a5f;
+      --badge-rest-bg: #e5e7eb; --badge-rest-fg: #262626;
+      --won-border: #7ab8e8;
+      --err-text: #b91c1c;
+      --overlay-bg: rgba(255, 255, 255, 0.97);
+      /* PC表示モード（スコアボード） */
+      --d-bg: #ffffff;
+      --d-name-bg: #ffffff;     --d-name-fg: #262626;
+      --d-name-border: #d4d4d8; --d-name-shadow: none;
+      --d-out-bg: #f1f1f1;      --d-out-fg: #b0b0b0;
+      --d-win-bg: #cfe8fb;      --d-win-fg: #1e3a5f;
+      --d-rest-bg: #e5e7eb;     --d-rest-fg: #555555;
+      --d-score: #262626;       --d-score-out: #b0b0b0;
+      --d-sub: #4b5563;
+    }
+    /* ===== ナイトモード：これまでのデザイン ===== */
+    :root[data-theme="dark"] {
+      color-scheme: normal;
+      --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
+      --fw: 400;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1120;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #38bdf8;
+      --accent-strong: #38bdf8;
+      --ok: #22c55e;
+      --ng: #ef4444;
+      --warn: #f59e0b;
+      --shadow: none;
+      --hover-filter: brightness(1.12);
+      --btn-bd: none;
+      --btn-ok-bg: #22c55e;     --btn-ok-fg: #052e16;
+      --btn-blue-bg: #2563eb;   --btn-blue-fg: #ffffff;
+      --btn-ng-bg: #ef4444;     --btn-ng-fg: #ffffff;
+      --btn-accent-bg: #38bdf8; --btn-accent-fg: #082f49;
+      --btn-warn-bg: #f59e0b;   --btn-warn-fg: #451a03;
+      --btn-o-bg: #2563eb;      --btn-o-fg: #ffffff;
+      --btn-x-bg: #ef4444;      --btn-x-fg: #ffffff;
+      --btn-room-bg: #38bdf8;   --btn-room-fg: #082f49;
+      --btn-start-bg: #2563eb;  --btn-start-fg: #ffffff;
+      --badge-out-bg: #ef4444;  --badge-out-fg: #ffffff;
+      --badge-win-bg: #22c55e;  --badge-win-fg: #052e16;
+      --badge-rest-bg: #f59e0b; --badge-rest-fg: #451a03;
+      --won-border: #22c55e;
+      --err-text: #fca5a5;
+      --overlay-bg: rgba(15, 23, 42, 0.98);
+      --d-bg: #000000;
+      --d-name-bg: #8d9396;     --d-name-fg: #ffffff;
+      --d-name-border: #2a2f33; --d-name-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+      --d-out-bg: #3a3a3a;      --d-out-fg: #8a8a8a;
+      --d-win-bg: #c2762b;      --d-win-fg: #ffffff;
+      --d-rest-bg: #5a6064;     --d-rest-fg: #cbd5e1;
+      --d-score: #d9f04a;       --d-score-out: #777777;
+      --d-sub: #e2e8f0;
+    }
+    /* PC表示モードは、ライト／ナイトどちらでもナイトモードの配色にそろえる */
+    body.display-mode {
+      color-scheme: normal;
+      --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
+      --fw: 400;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1120;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #38bdf8;
+      --accent-strong: #38bdf8;
+      --ok: #22c55e;
+      --ng: #ef4444;
+      --warn: #f59e0b;
+      --shadow: none;
+      --hover-filter: brightness(1.12);
+      --btn-bd: none;
+      --btn-ok-bg: #22c55e;     --btn-ok-fg: #052e16;
+      --btn-blue-bg: #2563eb;   --btn-blue-fg: #ffffff;
+      --btn-ng-bg: #ef4444;     --btn-ng-fg: #ffffff;
+      --btn-accent-bg: #38bdf8; --btn-accent-fg: #082f49;
+      --btn-warn-bg: #f59e0b;   --btn-warn-fg: #451a03;
+      --btn-o-bg: #2563eb;      --btn-o-fg: #ffffff;
+      --btn-x-bg: #ef4444;      --btn-x-fg: #ffffff;
+      --btn-room-bg: #38bdf8;   --btn-room-fg: #082f49;
+      --btn-start-bg: #2563eb;  --btn-start-fg: #ffffff;
+      --badge-out-bg: #ef4444;  --badge-out-fg: #ffffff;
+      --badge-win-bg: #22c55e;  --badge-win-fg: #052e16;
+      --badge-rest-bg: #f59e0b; --badge-rest-fg: #451a03;
+      --won-border: #22c55e;
+      --err-text: #fca5a5;
+      --overlay-bg: rgba(15, 23, 42, 0.98);
+      --d-bg: #000000;
+      --d-name-bg: #8d9396;     --d-name-fg: #ffffff;
+      --d-name-border: #2a2f33; --d-name-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+      --d-out-bg: #3a3a3a;      --d-out-fg: #8a8a8a;
+      --d-win-bg: #c2762b;      --d-win-fg: #ffffff;
+      --d-rest-bg: #5a6064;     --d-rest-fg: #cbd5e1;
+      --d-score: #d9f04a;       --d-score-out: #777777;
+      --d-sub: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      font-weight: var(--fw);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .title {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button, input, select {
+      font-family: inherit;
+      font-size: 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 7px 11px;
+      background: var(--panel-2);
+      color: var(--text);
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { filter: var(--hover-filter); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+    .btn-ok { background: var(--btn-ok-bg); color: var(--btn-ok-fg); border: var(--btn-bd); }
+    .btn-blue { background: var(--btn-blue-bg); color: var(--btn-blue-fg); border: var(--btn-bd); }
+    .btn-ng { background: var(--btn-ng-bg); color: var(--btn-ng-fg); border: var(--btn-bd); }
+    .btn-accent { background: var(--btn-accent-bg); color: var(--btn-accent-fg); border: var(--btn-bd); }
+    .btn-warn { background: var(--btn-warn-bg); color: var(--btn-warn-fg); border: var(--btn-bd); }
+    .btn-o { background: var(--btn-o-bg); color: var(--btn-o-fg); border: var(--btn-bd); }
+    .btn-x { background: var(--btn-x-bg); color: var(--btn-x-fg); border: var(--btn-bd); }
+    .btn-room { background: var(--btn-room-bg); color: var(--btn-room-fg); border: var(--btn-bd); }
+    .btn-start { background: var(--btn-start-bg); color: var(--btn-start-fg); border: var(--btn-bd); }
+    header, .card, .player-card, .room-box { box-shadow: var(--shadow); }
+    .theme-btn[aria-pressed="true"] { background: var(--btn-accent-bg); color: var(--btn-accent-fg); box-shadow: 0 0 0 2px var(--accent-strong); font-weight: 800; }
+
+    .status-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .timer-num {
+      font-size: 2rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      margin: 4px 0;
+    }
+    .players-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .player-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .player-card.eliminated {
+      opacity: 0.45;
+      border-style: dashed;
+    }
+    .player-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .player-name {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .badge-elim {
+      background: var(--badge-out-bg);
+      color: var(--badge-out-fg);
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .score-num {
+      font-size: 2.2rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .stats {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .ox-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .ox-buttons button {
+      padding: 10px;
+      font-size: 1rem;
+    }
+
+    /* PC表示専用モード */
+    body.display-mode header,
+    body.display-mode .setup-panel,
+    body.display-mode .ox-buttons,
+    body.display-mode .stats,
+    body.display-mode .sub-controls {
+      display: none !important;
+    }
+    body.display-mode .container {
+      max-width: 1400px;
+      padding: 28px;
+    }
+    body.display-mode .display-header {
+      display: flex !important;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 28px;
+      margin-bottom: 24px;
+    }
+    body.display-mode .display-set {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--accent-strong);
+    }
+    body.display-mode .display-timer {
+      font-size: 3.4rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    body.display-mode .player-name {
+      font-size: 1.5rem;
+    }
+    body.display-mode .score-num {
+      font-size: 3rem;
+    }
+    body.display-mode .badge-elim {
+      font-size: 1.1rem;
+      padding: 4px 12px;
+    }
+    /* PC表示モード：名前を縦書き、点数をその下に表示（スコアボード風） */
+    body.display-mode {
+      background: var(--d-bg);
+    }
+    body.display-mode .status-bar {
+      display: none;
+    }
+    body.display-mode .players-grid {
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 12px;
+      margin-top: 6vh;
+    }
+    body.display-mode .player-card {
+      container-type: inline-size;
+      flex: 1 1 0;
+      min-width: 0;
+      max-width: 96px;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 0;
+      gap: 10px;
+      align-items: stretch;
+    }
+    body.display-mode .player-card.eliminated {
+      opacity: 1;
+    }
+    body.display-mode .player-top {
+      position: relative;
+      justify-content: center;
+    }
+    body.display-mode .player-name {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      width: 100%;
+      height: 52vh;
+      min-height: 260px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--d-name-bg);
+      border: 3px solid var(--d-name-border);
+      border-radius: 4px;
+      color: var(--d-name-fg);
+      font-size: 56cqw;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: 0.02em;
+      text-shadow: var(--d-name-shadow);
+    }
+    body.display-mode .player-card.eliminated .player-name {
+      background: var(--d-out-bg);
+      color: var(--d-out-fg);
+      text-shadow: none;
+    }
+    body.display-mode .badge-elim {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.8rem;
+      padding: 1px 8px;
+      z-index: 1;
+    }
+    body.display-mode .score-num {
+      text-align: center;
+      font-size: 64cqw;
+      line-height: 1;
+      color: var(--d-score);
+    }
+    body.display-mode .score-num span {
+      display: none;
+    }
+    body.display-mode .player-card.eliminated .score-num {
+      color: var(--d-score-out);
+    }
+    /* ルール追加分 */
+    .badge-win, .badge-rest {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-win { background: var(--badge-win-bg); color: var(--badge-win-fg); }
+    .badge-rest { background: var(--badge-rest-bg); color: var(--badge-rest-fg); }
+    .player-card.won { border-color: var(--won-border); }
+    .player-card.resting { opacity: 0.6; }
+    .sub-line { font-size: 0.9rem; font-weight: 700; color: var(--muted); min-height: 1.2em; }
+    body.display-mode .badge-win,
+    body.display-mode .badge-rest {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.8rem;
+      padding: 1px 8px;
+      z-index: 1;
+    }
+    body.display-mode .player-card.won .player-name { background: var(--d-win-bg); color: var(--d-win-fg); }
+    body.display-mode .player-card.resting { opacity: 1; }
+    body.display-mode .player-card.resting .player-name { background: var(--d-rest-bg); color: var(--d-rest-fg); text-shadow: none; }
+    body.display-mode .sub-line { text-align: center; font-size: 24cqw; color: var(--d-sub); }
+    .lbl { color: var(--text); font-size: 0.95rem; }
+    .icon-btn { padding: 7px 10px; line-height: 0; display: inline-flex; align-items: center; }
+    .ctrl-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; }
+    .ctrl-rule { font-size: 1.25rem; font-weight: 800; margin-bottom: 6px; }
+    .ctrl-setrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .ctrl-timer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .ctrl-timer .timer-num { margin: 0 6px 0 0; font-size: 2.4rem; }
+    .ctrl-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .ctrl-actions button { padding: 10px 16px; font-size: 1rem; }
+    .settings-overlay { position: fixed; inset: 0; z-index: 900; background: var(--bg); overflow-y: auto; }
+    .settings-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    .settings-body { max-width: 760px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .sec-title { font-weight: 700; font-size: 1.05rem; margin-bottom: 10px; }
+    body.display-mode .settings-overlay { display: none !important; }
+    @media (max-width: 560px) {
+      .players-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .player-card { padding: 10px; gap: 8px; }
+      .score-num { font-size: 1.8rem; }
+      .ox-buttons button { padding: 12px 0; }
+      .ctrl-card { gap: 12px; }
+    }
+    .big-in { width: 72px; font-size: 1.1rem; font-weight: 700; text-align: center; padding: 6px 4px; }
+    .set-block { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; background: var(--panel-2); }
+    .set-block .row { margin-bottom: 6px; }
+    .set-block .row:last-child { margin-bottom: 0; }
+    .po-row { justify-content: space-between; flex-wrap: nowrap; }
+    .po-name { flex: 1; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .po-score { width: 54px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+    /* ルームID入力画面 */
+    .room-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--overlay-bg);
+      padding: 16px;
+    }
+    .room-box {
+      width: 100%;
+      max-width: 360px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+    .room-title { font-size: 1.3rem; font-weight: 800; }
+    #overlayRoomInput {
+      font-size: 2.6rem;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 0.4em;
+      padding: 10px 0 10px 0.4em;
+      font-variant-numeric: tabular-nums;
+    }
+    #overlayConnectBtn { font-size: 1.1rem; padding: 12px; }
+    .room-msg { min-height: 1.4em; }
+    .display-header { display: none; }
+
+    .setup-panel {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    /* ===== PC表示画面：フラット＆ミニマル（スチームパンク） =====
+       配色：ベース #1E1E1E ／ メイン（真鍮）#B89B5E ／ アクセント（錆朱）#C84B31 ／ 文字 #F2F2F2 ＋ 無彩色のグレー */
+    body.display-mode .container, body.display-mode > header { display: none !important; }
+    #displayStage { display: none; }
+    body.display-mode #displayStage { display: block; }
+    #displayStage {
+      --base: #1E1E1E; --brass: #B89B5E; --accent: #C84B31; --text: #F2F2F2;
+      --slate: #3A3D40; --line: #4A4D50; --muted: #8E8E8E;
+      position: fixed; inset: 0; z-index: 700; overflow: hidden; container-type: size;
+      --rowh: 76cqh; --n: 4;
+      --cw: calc(94cqw / (var(--n) * 1.22));
+      --uw: min(calc(var(--cw) * .86), calc(var(--rowh) * .27), 19cqw);
+      --slot: calc(var(--rowh) * .13); --upad: 1.9cqh;
+      --ptop: 26cqh;      /* 名前プレートの上端：ルール名との余白を詰め、プレートを長くする */
+      --extra: 0cqh;      /* 歯車の下に誤答の✕が入るルールだけ加算 */
+      --ph: calc(96cqh - var(--ptop) - var(--uw) - var(--extra) - 4.1cqh);
+      font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", "Times New Roman", serif;
+      color: var(--text); background: var(--base);
+    }
+    #displayStage[data-rule="nomx"] { --ptop: 21cqh; --extra: calc(2.2cqh + var(--uw) * .26); }
+    /* 上部：ルール名（文字だけ） */
+    #displayStage .st-top { position: absolute; left: 0; right: 0; top: 0; height: 15cqh; display: flex; align-items: center; justify-content: center; z-index: 3; }
+    #displayStage .st-title { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; column-gap: 2.6cqw; text-align: center; }
+    #displayStage .st-title #stTitle { display: block; font-size: 6.4cqh; font-weight: 900; letter-spacing: .14em; color: var(--brass); line-height: 1.15; }
+    #displayStage .st-sub { font-size: 2.8cqh; letter-spacing: .12em; color: var(--muted); }
+    #displayStage .st-sub:empty { display: none; }
+    #displayStage .st-exit { position: absolute; right: 1.6cqw; top: 1.6cqh; font: inherit; font-size: 1.8cqh; color: var(--muted); cursor: pointer; background: none; border: 0; padding: .6cqh 1cqh; opacity: .35; transition: opacity .25s; }
+    #displayStage .st-exit:hover { opacity: 1; }
+
+    #displayStage .st-row { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; justify-content: center; align-items: stretch; padding-top: calc(var(--ptop) - var(--slot) - var(--upad)); padding-bottom: 4cqh; box-sizing: border-box; gap: calc(var(--cw) * .22); z-index: 2; }
+    #displayStage .col { width: var(--uw); display: flex; flex-direction: column; align-items: center; }
+    #displayStage .slot { position: relative; flex: none; width: 100%; height: var(--slot); z-index: 6; }
+    #displayStage .unit { position: relative; flex: 1 1 auto; min-height: 0; width: var(--uw); padding: var(--upad) var(--upad); box-sizing: content-box; overflow: hidden; display: flex; flex-direction: column; gap: 2.2cqh; }
+    #displayStage .unit.slam { animation: slam .7s linear 1; animation-delay: 1.62s; }
+    #displayStage .unit.slam.slow { animation: slam .9s linear 1; animation-delay: 2.92s; }
+    @keyframes slam { 0%,100% { transform: translate(0,0); } 15% { transform: translate(-.5cqh,.7cqh); } 30% { transform: translate(.5cqh,-.4cqh); } 48% { transform: translate(-.3cqh,.3cqh); } 66% { transform: translate(.25cqh,-.15cqh); } }
+
+    /* 名前プレート：真鍮のベタ塗り */
+    #displayStage .nameplate { position: relative; flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; background: var(--brass); border-radius: 0; outline: .4cqh solid transparent; outline-offset: -1.1cqh; transition: background .5s, outline-color .4s; }
+    #displayStage .nm {
+      writing-mode: vertical-rl; text-orientation: upright; font-weight: 900; letter-spacing: .05em; white-space: nowrap;
+      font-size: min(calc(var(--uw) * .5), calc(var(--ph) * .78 / var(--len, 6))); color: var(--base);
+    }
+    #displayStage .col.won .nameplate { outline-color: var(--text); }
+    #displayStage .col.reach .nameplate { outline-color: var(--accent); }
+    #displayStage .col.champ .nameplate { outline-color: var(--text); }
+    #displayStage .col.fail .nameplate { background: var(--line); }
+    #displayStage .col.fail .nm { color: var(--muted); }
+    #displayStage .stamp { position: absolute; left: 50%; top: 50%; display: none; white-space: nowrap; font-size: calc(var(--uw) * .3); font-weight: 900; letter-spacing: .12em; color: var(--accent); transform: translate(-50%,-50%) rotate(-14deg); background: var(--base); padding: .2em .5em; }
+    #displayStage .col.fail .stamp { display: block; }
+
+    /* 得点プレート：フラットな歯車（真鍮のベタ塗り＋細い線）、中央は文字用の円 */
+    #displayStage .gearplate { position: relative; width: var(--uw); height: var(--uw); flex: none; transition: opacity .5s, transform .5s; }
+    #displayStage .gear { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #displayStage .face { position: absolute; left: 50%; top: 50%; width: 60%; height: 60%; transform: translate(-50%,-50%); border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--base); }
+    #displayStage .num { transition: opacity .7s ease-out, transform .7s cubic-bezier(.2,1.25,.4,1); font-weight: 900; line-height: 1; font-size: calc(var(--uw) * .34 * var(--fs, 1)); color: var(--text); font-variant-numeric: tabular-nums; }
+    /* タイムレース：進行中は歯車だけを見せ、得点は伏せておく（セット終了で歯車が回って現れる） */
+    #displayStage .col.sc-off .num { opacity: 0; transform: scale(.35); transition: opacity .35s, transform .35s; }
+
+    /* 誤答（ｎ〇ｍ×のみ）：歯車の下に、太い✕だけを横並びで。数字は出さない */
+    #displayStage .miss { flex: none; display: none; align-items: center; justify-content: center; gap: calc(var(--uw) * .06); height: calc(var(--uw) * .26); }
+    #displayStage .miss.on { display: flex; }
+    #displayStage .miss svg { width: min(calc(var(--uw) * .26), calc(var(--uw) * .92 / var(--m, 2))); height: auto; aspect-ratio: 1; flex: none; }
+    #displayStage .miss path { fill: none; stroke: var(--text); stroke-width: 5.5; stroke-linecap: butt; }
+
+    /* ステータス（リーチ／勝ち抜け順位） */
+    #displayStage .badge { position: absolute; left: 50%; bottom: -.9cqh; transform: translateX(-50%); white-space: nowrap; text-align: center; }
+    #displayStage .badge.reach { font-size: min(calc(var(--uw) * .27), 4.8cqh); line-height: 1.1; font-weight: 900; letter-spacing: .1em; padding: .2em .5em; color: var(--text); background: var(--accent); animation: reachPulse 1.4s ease-in-out infinite; }
+    #displayStage .badge.reach.entry { animation: reachIn .8s cubic-bezier(.2,.9,.3,1) both, reachPulse 1.4s ease-in-out .8s infinite; }
+    @keyframes reachIn { 0% { transform: translateX(-50%) translateY(-40%) scale(4) rotate(-10deg); opacity: 0; } 42% { transform: translateX(-50%) scale(.82); opacity: 1; }
+      58% { transform: translateX(-50%) scale(1.18) rotate(2deg); } 76% { transform: translateX(-50%) scale(.95); } 100% { transform: translateX(-50%) scale(1); } }
+    @keyframes reachPulse { 0%,100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
+    #displayStage .badge.win { font-size: min(calc(var(--uw) * .42), 5.8cqh); line-height: 1.1; font-weight: 900; font-style: italic; letter-spacing: .02em; z-index: 2; }
+    #displayStage .badge.win .t { display: inline-block; padding: .08em .5em; color: var(--base); background: var(--text); }
+    #displayStage .badge.win.entry { animation: winIn 1s cubic-bezier(.2,.9,.3,1) both; }
+    @keyframes winIn { 0% { transform: translateX(-50%) scale(0) rotate(-28deg); opacity: 0; } 34% { transform: translateX(-50%) scale(2.5) rotate(6deg); opacity: 1; }
+      52% { transform: translateX(-50%) scale(.85) rotate(-2deg); } 72% { transform: translateX(-50%) scale(1.25); } 100% { transform: translateX(-50%) scale(1) rotate(0); } }
+
+    /* 石の扉（シャッター）：ザラついた明るい石・風化した欠け角。色の付いた光は使わない。質感の画像は起動時にcanvasで生成する */
+    #displayStage .shutter {
+      position: absolute; inset: 0; z-index: 5; transform: translateY(-103%); pointer-events: none;
+      background-color: #8a857c;
+      background-image:
+        radial-gradient(ellipse 85% 70% at 50% 42%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .34) 100%),
+        var(--basalt, none);
+      background-size: 100% 100%, 100% 100%;
+      clip-path: var(--chip, none);
+    }
+    #displayStage .shutter::before { /* 彫り込まれた縁取りの溝 */
+      content: ""; position: absolute; inset: 2.6cqh 1.7cqh; pointer-events: none;
+      border: .35cqh solid rgba(0, 0, 0, .45); box-shadow: 0 .22cqh 0 rgba(255, 252, 244, .22), inset 0 .22cqh 0 rgba(255, 252, 244, .14);
+    }
+    #displayStage .shutter::after { /* 縁の陰影（色の付いた光はなし） */
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      box-shadow: inset 0 0 3.6cqh .8cqh rgba(0, 0, 0, .5), inset 0 .4cqh .8cqh rgba(255, 252, 244, .18);
+    }
+    #displayStage .shutter .rune { position: absolute; left: 0; right: 0; top: 36%; text-align: center; font-weight: 900; font-size: calc(var(--uw) * .6); color: rgba(30, 28, 25, .78);
+      text-shadow: 0 .22cqh 0 rgba(255, 252, 244, .3); display: none; z-index: 1; }
+    #displayStage .shutter[data-kind="rest"] .rune { display: block; }
+    #displayStage .shutter.closed { transform: translateY(0); }
+    /* 閉まるときは重くゆっくり、開くときは素早く */
+    #displayStage .shutter.drop { animation: shDrop 2s cubic-bezier(.5, 0, .85, .5) both; }
+    #displayStage .shutter.drop-slow { animation: shDropSlow 3.6s cubic-bezier(.42, 0, .8, .5) both; }
+    #displayStage .shutter.lift { animation: shLift .24s cubic-bezier(.15, .9, .3, 1) both; }
+    @keyframes shDrop { 0% { transform: translateY(-103%); } 82% { transform: translateY(0); } 88% { transform: translateY(-2.4%); } 94% { transform: translateY(0); } 97% { transform: translateY(-.7%); } 100% { transform: translateY(0); } }
+    @keyframes shDropSlow { 0% { transform: translateY(-103%); } 6% { transform: translateY(-102%); } 82% { transform: translateY(0); } 88% { transform: translateY(-2.2%); } 94% { transform: translateY(0); } 97% { transform: translateY(-.6%); } 100% { transform: translateY(0); } }
+    @keyframes shLift { 0% { transform: translateY(0); } 100% { transform: translateY(-103%); } }
+    #displayStage .st-hint { position: absolute; right: 1.6cqw; bottom: 1.2cqh; font-size: 1.7cqh; letter-spacing: .08em; color: var(--muted); opacity: .4; z-index: 3; }
+    #displayStage.fs .st-hint { display: none; }
+
+    /* 優勝者の演出：周囲に風化した真鍮のパイプと歯車機構、圧力弁から中央のプレートへ高圧の蒸気 */
+    #displayStage .ov { position: absolute; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; gap: 4cqw; cursor: pointer; overflow: hidden; background: #0b0907; }
+    #displayStage .ov.on { display: flex; animation: ovIn .6s ease-out both; }
+    @keyframes ovIn { from { opacity: 0; } to { opacity: 1; } }
+    #displayStage .ov-scene { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+    #displayStage .ov-scene > svg, #displayStage .ov-scene > img, #displayStage .ov-scene > canvas, #displayStage .sm-front { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #displayStage .ov-scene > img { object-fit: cover; object-position: 50% 50%; }
+    #displayStage .sm-front { z-index: 4; pointer-events: none; }
+    @keyframes decoSpin { to { transform: rotate(360deg); } }
+    #displayStage .champ { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; animation: champZoom 1.1s cubic-bezier(.2,.8,.25,1) both; }
+    @keyframes champZoom { 0% { transform: scale(.55); opacity: 0; } 42% { transform: scale(1.07); opacity: 1; } 62% { transform: scale(.98); } 82% { transform: scale(1.012); } 100% { transform: scale(1); } }
+    #displayStage .champ .nameplate { flex: none; width: var(--uw); height: var(--ph); outline: none; }
+    #displayStage .champ .label { margin-bottom: 2.4cqh; font-size: 6cqh; font-weight: 900; letter-spacing: .6em; padding-left: .6em; color: var(--brass); }
+    /* 中央の優勝プレート：鉄の枠にはめ込まれ、四隅を鋲で留めた真鍮の銘板。上から重く落ちてきて、着地で舞台が揺れる */
+    #displayStage .ov .champ { animation: champDrop 1.3s both; }
+    @keyframes champDrop {
+      0% { transform: translateY(-120cqh); animation-timing-function: cubic-bezier(.55, 0, .95, .45); }
+      56% { transform: translateY(0); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+      64% { transform: translateY(-1.8cqh); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+      72% { transform: translateY(0); animation-timing-function: ease-out; }
+      79% { transform: translateY(-.5cqh); }
+      86%, 100% { transform: translateY(0); }
+    }
+    #displayStage .ov.on .ov-scene { animation: ovQuake .75s linear .73s both; }
+    @keyframes ovQuake { 0% { transform: scale(1.03) translate(0, 0); } 10% { transform: scale(1.03) translate(-.5%, 1.1%); } 22% { transform: scale(1.03) translate(.45%, -.7%); }
+      36% { transform: scale(1.03) translate(-.3%, .5%); } 52% { transform: scale(1.03) translate(.2%, -.25%); } 70% { transform: scale(1.03) translate(-.08%, .1%); } 100% { transform: scale(1.03) translate(0, 0); } }
+    #displayStage .ov .champ .nameplate {
+      background:
+        radial-gradient(circle at 1.7cqh 1.7cqh, #fff0c0 0, #b8944c .3cqh, #3e2b0e .62cqh, rgba(0,0,0,.5) .72cqh, transparent .86cqh),
+        radial-gradient(circle at calc(100% - 1.7cqh) 1.7cqh, #fff0c0 0, #b8944c .3cqh, #3e2b0e .62cqh, rgba(0,0,0,.5) .72cqh, transparent .86cqh),
+        radial-gradient(circle at 1.7cqh calc(100% - 1.7cqh), #fff0c0 0, #b8944c .3cqh, #3e2b0e .62cqh, rgba(0,0,0,.5) .72cqh, transparent .86cqh),
+        radial-gradient(circle at calc(100% - 1.7cqh) calc(100% - 1.7cqh), #fff0c0 0, #b8944c .3cqh, #3e2b0e .62cqh, rgba(0,0,0,.5) .72cqh, transparent .86cqh),
+        linear-gradient(180deg, rgba(255, 244, 210, .22) 0%, rgba(255, 244, 210, 0) 18%, rgba(0, 0, 0, 0) 80%, rgba(40, 24, 4, .35) 100%),
+        linear-gradient(100deg, #6e5020 0%, #b8944c 14%, #ecd394 27%, #c7a35a 40%, #94722f 58%, #c9a760 78%, #e2c682 88%, #6b4e1e 100%);
+      box-shadow:
+        inset 0 0 0 .3cqh rgba(255, 238, 190, .45), inset 0 0 0 .7cqh rgba(60, 40, 10, .35), inset 0 0 3cqh rgba(40, 24, 4, .45),
+        0 0 0 .45cqh #120c05, 0 0 0 1.6cqh #34302b, 0 0 0 1.75cqh #6f675d, 0 0 0 2.2cqh #0a0807,
+        0 3cqh 6cqh 1cqh rgba(0, 0, 0, .9);
+    }
+    #displayStage .ov .champ .nm { color: #2a1b08; text-shadow: 0 .2cqh 0 rgba(255, 238, 196, .6), 0 -.12cqh 0 rgba(0, 0, 0, .45); }
+    #displayStage .ov .champ .label { color: #e6c987; text-shadow: 0 .35cqh 0 #3a2908, 0 .7cqh 2cqh rgba(0, 0, 0, .95), 0 0 .1cqh #000; }
+  </style>
+</head>
+<body>
+  <!-- 起動直後に表示するルームID入力画面（入力するまで何にも接続しない） -->
+  <div id="roomOverlay" class="room-overlay">
+    <div class="room-box">
+      <div class="room-title">ルームIDを入力</div>
+      <div class="muted">PCとスマホで<b>同じ4桁の数字</b>を入力して接続してください</div>
+      <input id="overlayRoomInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off" />
+      <button id="overlayConnectBtn" class="btn-accent">接続する</button>
+      <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
+      <div id="overlayMsg" class="muted room-msg"></div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-16 (22)　※PCとスマホで同じ版か確認してください</div>
+      <div class="row" style="justify-content:center; margin:0;">
+        <button id="overlayLocalBtn">同期せずに使う</button>
+        <button id="overlayCloseBtn" style="display:none">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- プレーオフ画面（同点のとき、脱落者を決めるための画面） -->
+  <div id="playoffOverlay" class="room-overlay" style="display:none">
+    <div class="room-box" style="max-width:520px; text-align:left">
+      <div class="room-title" id="playoffTitle" style="text-align:center">プレーオフ</div>
+      <div id="playoffInfo" class="muted"></div>
+      <div id="playoffList"></div>
+      <div class="row" style="justify-content:center; margin:0;">
+        <button id="playoffAutoBtn">プレーオフの結果から選ぶ</button>
+      </div>
+      <div id="playoffMsg" class="muted room-msg"></div>
+      <div class="row" style="justify-content:center; margin:0;">
+        <button id="playoffOkBtn" class="btn-ng">脱落確定</button>
+        <button id="playoffCancelBtn">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <header>
+      <div class="title">クイズ得点管理</div>
+      <div class="controls">
+        <span id="syncStatus" class="muted">未接続（ローカル保存中）</span>
+        <button id="roomBtn" class="btn-room">ルーム変更</button>
+        <button id="undoBtn">1つ戻す</button>
+        <button id="displayModeBtn" class="btn-warn">PC表示モード</button>
+        <button id="themeBtn" class="icon-btn" title="ナイトモード切替" aria-label="ナイトモード切替"></button>
+        <button id="settingsBtn" class="icon-btn" title="設定" aria-label="設定"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      </div>
+    </header>
+
+    <div class="display-header">
+      <div class="display-set" id="dispSetLabel">第 1 セット</div>
+      <div class="display-timer" id="dispTimer">05:00</div>
+      <button id="exitDisplayBtn" class="muted" style="font-size:0.8rem">操作画面へ戻る</button>
+    </div>
+
+    <div class="status-bar" style="grid-template-columns:1fr">
+      <div class="card ctrl-card">
+        <div class="ctrl-info">
+          <div class="ctrl-rule" id="ctrlRule">タイムレース</div>
+          <div id="setCard">
+            <div class="ctrl-setrow">
+              <select id="setSelect"></select>
+              <span id="setRuleText" class="muted"></span>
+            </div>
+            <div id="setEndText" class="lbl" style="margin-top:6px;"></div>
+          </div>
+        </div>
+        <div id="timerCard" class="ctrl-timer">
+          <div class="timer-num" id="timerDisplay">05:00</div>
+          <button id="timerToggleBtn" class="btn-start">開始</button>
+          <button id="timerResetBtn">リセット</button>
+        </div>
+        <div class="ctrl-actions">
+          <button id="nextQBtn" class="btn-accent">次の問題へ</button>
+          <button id="elimBtn" class="btn-ng">セット終了</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="players-grid" id="playersGrid"></div>
+
+    <div class="sub-controls row" style="justify-content:flex-end; margin-top:4px;">
+      <button id="mainRoundResetBtn">得点リセット</button>
+      <button id="mainResetAllBtn" class="btn-ng">全リセット</button>
+    </div>
+  </div>
+
+  <!-- 設定画面（歯車マークから開く） -->
+  <div id="settingsOverlay" class="settings-overlay" style="display:none">
+    <div class="settings-head">
+      <div class="room-title">設定</div>
+      <button id="settingsCloseBtn" class="btn-accent">閉じる</button>
+    </div>
+    <div class="settings-body">
+
+      <div class="card">
+        <div class="sec-title">表示</div>
+        <div class="row" style="margin-bottom:0">
+          <button id="themeLightBtn" class="theme-btn">ライト</button>
+          <button id="themeDarkBtn" class="theme-btn">ナイトモード</button>
+        </div>
+        <div class="muted" style="margin-top:8px;">この端末だけの設定です（他の端末には同期されません）。</div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">ルール</div>
+        <select id="ruleSelect">
+          <option value="timerace">タイムレース</option>
+          <option value="nomx">ｎ〇ｍ×</option>
+          <option value="nomrest">ｎ〇ｍ休</option>
+          <option value="simple">＋/－</option>
+        </select>
+        <div id="ruleParams" class="row" style="margin-top:12px; margin-bottom:0"></div>
+        <div class="muted" style="margin-top:8px;">ルールを切り替えると、点数・勝ち抜け・脱落の状態がリセットされます。</div>
+      </div>
+
+      <div class="card" id="setupSetsCard">
+        <div class="sec-title">タイムレースの設定</div>
+        <div class="row">
+          <span class="lbl">制限時間</span>
+          <input id="timerSecInput" class="big-in" type="number" min="10" max="3600" title="秒数" />
+          <span class="lbl">秒</span>
+        </div>
+        <div class="row">
+          <span class="lbl">ポイントが同点のとき</span>
+          <select id="tieSelect">
+            <option value="auto">自動で決める（誤答が多い→正答が少ない→ランダム）</option>
+            <option value="playoff">プレーオフで決める</option>
+          </select>
+        </div>
+        <div id="setManageList" style="margin-top:12px;"></div>
+        <div class="row" style="margin-top:8px; margin-bottom:0">
+          <button id="addSetBtn">セットを追加</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">プレイヤー</div>
+        <div class="row">
+          <input id="newPlayerName" type="text" placeholder="ハンドルネームを入力" style="flex:1" />
+          <button id="addPlayerBtn" class="btn-accent">追加</button>
+        </div>
+        <div id="playerManageList"></div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">同期</div>
+        <div class="row" style="margin-bottom:0">
+          <span class="lbl">ルームID：<b id="roomLabel">----</b></span>
+          <button id="changeRoomBtn" class="btn-room">ルームを変更</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">リセット</div>
+        <div class="row" style="margin-bottom:0">
+          <button id="roundResetBtn">得点リセット（名前と設定は残す）</button>
+          <button id="resetAllBtn" class="btn-ng">全リセット</button>
+        </div>
+      </div>
+
+      <div class="muted" style="text-align:center; font-size:0.75rem;">版 2026-12-16 (21)</div>
+    </div>
+  </div>
+
+  <!-- PC表示画面（スチームパンク）。操作画面とは独立した、表示専用のレイヤー -->
+  <div id="displayStage" aria-live="off">
+    <div class="st-top">
+      <div class="st-title"><span id="stTitle"></span><div class="st-sub" id="stSub"></div></div>
+      <button id="stExitBtn" class="st-exit" type="button">操作画面へ戻る</button>
+    </div>
+    <div class="st-row" id="stRow"></div>
+    <div class="st-hint">Esc：全画面（もう一度押すと解除）</div>
+    <div class="ov" id="stOverlay"></div>
+  </div>
+
+  <script>
+    var Stage;
+    const STORAGE_KEY = 'quiz_time_race_state_v1';
+    const DEFAULT_RULES = {
+      nomx:    { n: 5, m: 2, cap: 0 },   // n回正解で勝ち抜け / m回誤答で失格 / cap=勝ち抜け上限人数（0=制限なし）
+      nomrest: { n: 5, m: 2, cap: 0 },   // n回正解で勝ち抜け / 誤答でm問休み / cap=勝ち抜け上限人数（0=制限なし）
+      simple:  { n: 1, m: 1 }    // 正解で＋n / 誤答で−m
+    };
+    const defaultState = () => ({
+      rule: 'timerace',          // timerace | nomx | nomrest | simple
+      rules: JSON.parse(JSON.stringify(DEFAULT_RULES)),
+      tieMode: 'auto',           // auto | playoff（タイムレースの同点処理）
+      questionNo: 1,
+      currentSetIndex: 0,
+      sets: [
+        { name: '第1セット', ok: 1, ng: -1, win: 0, elim: 2 },
+        { name: '第2セット', ok: 1, ng: -2, win: 0, elim: 2 },
+        { name: '第3セット', ok: 2, ng: -2, win: 0, elim: 2 }
+      ],
+      players: [
+        { id: 'p1', name: 'プレイヤーA', score: 0, okCount: 0, ngCount: 0, eliminated: false },
+        { id: 'p2', name: 'プレイヤーB', score: 0, okCount: 0, ngCount: 0, eliminated: false },
+        { id: 'p3', name: 'プレイヤーC', score: 0, okCount: 0, ngCount: 0, eliminated: false },
+        { id: 'p4', name: 'プレイヤーD', score: 0, okCount: 0, ngCount: 0, eliminated: false }
+      ],
+      timerSeconds: 300,
+      defaultSeconds: 300,
+      timerRunning: false,
+      setEndSeq: 0, setEndLast: false, setEndElim: [], setEndWin: [],   // PC表示の演出用（タイムレースのセット終了イベント）
+      history: []
+    });
+
+    let state = loadState();
+    let peer = null;
+    let connections = [];
+    let hostConn = null;
+    let isHost = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return { ...defaultState(), ...JSON.parse(raw) };
+      } catch (e) {}
+      return defaultState();
+    }
+
+    function saveState(broadcast = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      render();
+      if (broadcast) broadcastState();
+    }
+
+    function pushHistory() {
+      const snapshot = JSON.parse(JSON.stringify({
+        rule: state.rule,
+        questionNo: state.questionNo,
+        currentSetIndex: state.currentSetIndex,
+        sets: state.sets,
+        players: state.players,
+        timerSeconds: state.timerSeconds,
+        setEndSeq: state.setEndSeq || 0,
+        setEndLast: !!state.setEndLast,
+        setEndElim: state.setEndElim || [],
+        setEndWin: state.setEndWin || []
+      }));
+      state.history.push(snapshot);
+      if (state.history.length > 50) state.history.shift();
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = String(Math.floor(s / 60)).padStart(2, '0');
+      const rem = String(s % 60).padStart(2, '0');
+      return `${m}:${rem}`;
+    }
+
+    // 脱落人数（セットごとに設定。未設定なら2名）
+    function elimCount(set) {
+      const v = Number(set && set.elim);
+      return (set && set.elim !== undefined && set.elim !== null && Number.isFinite(v)) ? Math.max(0, Math.floor(v)) : 2;
+    }
+
+    // 勝ち抜け人数（セットごとに設定。未設定なら0名）
+    function winCount(set) {
+      const v = Math.floor(Number(set && set.win));
+      return Number.isFinite(v) ? Math.max(0, v) : 0;
+    }
+
+    // 上位n名の決定：ポイント多い順 → 累積誤答数少ない順 → 累積正答数多い順 → ランダム
+    function pickTopN(activePlayers, n) {
+      if (activePlayers.length <= n) return activePlayers.map(p => p.id);
+      const sorted = [...activePlayers].sort((a, b) => {
+        if (a.score !== b.score) return b.score - a.score;
+        if (a.ngCount !== b.ngCount) return a.ngCount - b.ngCount;
+        if (a.okCount !== b.okCount) return b.okCount - a.okCount;
+        return Math.random() - 0.5;
+      });
+      return sorted.slice(0, n).map(p => p.id);
+    }
+
+    // 優勝者1名の決定（最終セット・自動）：ポイント多い順 → 正答が多い順 → 誤答が少ない順 → ランダム
+    function pickChampion(activePlayers) {
+      if (activePlayers.length <= 1) return activePlayers.map(p => p.id);
+      const sorted = [...activePlayers].sort((a, b) => {
+        if (a.score !== b.score) return b.score - a.score;
+        if (a.okCount !== b.okCount) return b.okCount - a.okCount;
+        if (a.ngCount !== b.ngCount) return a.ngCount - b.ngCount;
+        return Math.random() - 0.5;
+      });
+      return [sorted[0].id];
+    }
+
+    // 下位n名の決定：ポイント少ない順 → 累積誤答数多い順 → 累積正答数少ない順 → ランダム
+    function pickBottomN(activePlayers, n) {
+      if (activePlayers.length <= n) return activePlayers.map(p => p.id);
+      const sorted = [...activePlayers].sort((a, b) => {
+        if (a.score !== b.score) return a.score - b.score;
+        if (a.ngCount !== b.ngCount) return b.ngCount - a.ngCount;
+        if (a.okCount !== b.okCount) return a.okCount - b.okCount;
+        return Math.random() - 0.5;
+      });
+      return sorted.slice(0, n).map(p => p.id);
+    }
+
+    // ルールごとの数値設定（n, m）
+    function getRuleParams(rule) {
+      return { ...(DEFAULT_RULES[rule] || {}), ...(((state.rules || {})[rule]) || {}) };
+    }
+    function ruleTitle() {
+      const r = state.rule || 'timerace';
+      const { n, m } = getRuleParams(r);
+      if (r === 'nomx') return `${n}〇${m}×`;
+      if (r === 'nomrest') return `${n}〇${m}休`;
+      if (r === 'simple') return `＋${n}/－${m}`;
+      return 'タイムレース';
+    }
+    // 勝ち抜けの上限人数（ｎ〇ｍ× と ｎ〇ｍ休 のみ。0は制限なし）
+    function winCap() {
+      const r = state.rule || 'timerace';
+      if (r !== 'nomx' && r !== 'nomrest') return 0;
+      return Math.max(0, Math.floor(Number(getRuleParams(r).cap)) || 0);
+    }
+    function capReached() {
+      const cap = winCap();
+      return cap > 0 && state.players.filter(x => x.won).length >= cap;
+    }
+    function isResting(p) {
+      return (state.rule === 'nomrest') && (((p.rest || 0) > 0) || !!p.justWrong);
+    }
+
+    function render() {
+      renderControl();
+      if (Stage && document.body.classList.contains('display-mode')) Stage.update();
+    }
+    function renderControl() {
+      const rule = state.rule || 'timerace';
+      const isTR = rule === 'timerace';
+      const rp = getRuleParams(rule);
+      const curSet = state.sets[state.currentSetIndex] || state.sets[0];
+
+      document.getElementById('dispSetLabel').textContent = isTR ? (curSet ? curSet.name : 'セット') : ruleTitle();
+      document.getElementById('setRuleText').textContent =
+        curSet ? `正解 ${curSet.ok >= 0 ? '+' : ''}${curSet.ok} / 誤答 ${curSet.ng}` : '';
+
+      // ルールに応じて表示するカードを切り替える
+      document.getElementById('ruleSelect').value = rule;
+      document.getElementById('tieSelect').value = state.tieMode === 'playoff' ? 'playoff' : 'auto';
+      {
+        const cap = winCap();
+        const wonNow = state.players.filter(x => x.won).length;
+        document.getElementById('ctrlRule').textContent = isTR ? 'タイムレース' :
+          (cap > 0 ? `${ruleTitle()}　勝ち抜け ${wonNow}/${cap}名${wonNow >= cap ? '（上限到達）' : ''}` : ruleTitle());
+      }
+      document.getElementById('setCard').style.display = isTR ? '' : 'none';
+      document.getElementById('timerCard').style.display = isTR ? '' : 'none';
+      document.getElementById('elimBtn').style.display = isTR ? '' : 'none';
+      document.getElementById('setupSetsCard').style.display = isTR ? '' : 'none';
+      document.getElementById('nextQBtn').style.display = rule === 'nomrest' ? '' : 'none';
+      const wN = curSet ? winCount(curSet) : 0;
+      const eN = curSet ? elimCount(curSet) : 0;
+      const endParts = [];
+      if (wN > 0) endParts.push(`上位${wN}名 勝ち抜け`);
+      if (eN > 0) endParts.push(`下位${eN}名 脱落`);
+      const isFinalSet = state.currentSetIndex >= state.sets.length - 1;
+      document.getElementById('setEndText').textContent = isFinalSet
+        ? 'セット終了時：最終セット（上位1名を優勝者に決定）'
+        : (endParts.length ? `セット終了時：${endParts.join('、')}` : 'セット終了時：勝ち抜け・脱落なし');
+      document.getElementById('elimBtn').textContent = 'セット終了';
+
+      // n / m の入力欄（入力中にフォーカスが外れないよう、内容が変わった時だけ作り直す）
+      let paramsHtml = '';
+      const numIn = (key, val) =>
+        `<input class="big-in" type="number" min="1" value="${val}" onchange="updateRuleParam('${key}', this.value)" />`;
+      const capIn = (val) =>
+        `<input class="big-in" type="number" min="0" value="${val}" onchange="updateRuleParam('cap', this.value)" />`;
+      const capHtml = `<span class="lbl">　勝ち抜けの上限</span>${capIn(rp.cap || 0)}<span class="lbl">名（0で制限なし）</span>`;
+      if (rule === 'nomx') {
+        paramsHtml = `<span class="lbl">正解</span>${numIn('n', rp.n)}<span class="lbl">回で勝ち抜け</span>` +
+                     `<span class="lbl">　誤答</span>${numIn('m', rp.m)}<span class="lbl">回で失格</span>` + capHtml;
+      } else if (rule === 'nomrest') {
+        paramsHtml = `<span class="lbl">正解</span>${numIn('n', rp.n)}<span class="lbl">回で勝ち抜け</span>` +
+                     `<span class="lbl">　誤答すると</span>${numIn('m', rp.m)}<span class="lbl">問休み</span>` + capHtml;
+      } else if (rule === 'simple') {
+        paramsHtml = `<span class="lbl">正解 ＋</span>${numIn('n', rp.n)}<span class="lbl">点</span>` +
+                     `<span class="lbl">　誤答 －</span>${numIn('m', rp.m)}<span class="lbl">点</span>`;
+      }
+      const paramsEl = document.getElementById('ruleParams');
+      if (paramsEl.dataset.html !== paramsHtml) {
+        paramsEl.innerHTML = paramsHtml;
+        paramsEl.dataset.html = paramsHtml;
+      }
+      paramsEl.style.display = paramsHtml ? '' : 'none';
+
+      const setSelect = document.getElementById('setSelect');
+      const setOptHtml = state.sets.map((s, idx) => `<option value="${idx}">${escapeHtml(s.name)}</option>`).join('');
+      if (setSelect.dataset.html !== setOptHtml) {
+        setSelect.innerHTML = setOptHtml;
+        setSelect.dataset.html = setOptHtml;
+      }
+      setSelect.value = String(state.currentSetIndex);
+
+      const tStr = formatTime(state.timerSeconds);
+      document.getElementById('timerDisplay').textContent = tStr;
+      document.getElementById('dispTimer').textContent =
+        isTR ? tStr : '';
+      document.getElementById('timerToggleBtn').textContent = state.timerRunning ? '一時停止' : '開始';
+      const secIn = document.getElementById('timerSecInput');
+      if (document.activeElement !== secIn) secIn.value = state.defaultSeconds;
+
+      const grid = document.getElementById('playersGrid');
+      grid.innerHTML = '';
+      state.players.forEach(p => {
+        const out = !!p.eliminated;
+        const won = !!p.won;
+        const resting = !out && !won && isResting(p);
+        const locked = out || won || resting || capReached();
+        const card = document.createElement('div');
+        card.className = 'player-card' + (out ? ' eliminated' : '') + (won ? ' won' : '') + (resting ? ' resting' : '');
+
+        let badge = '';
+        if (out) badge = `<span class="badge-elim">${isTR ? '脱落' : '失格'}</span>`;
+        else if (resting) badge = `<span class="badge-rest">休 ${p.rest || 0}</span>`;
+
+        let big, unit, sub = '';
+        if (rule === 'nomx' || rule === 'nomrest') {
+          big = p.okCount; unit = '○';
+          sub = `<div class="sub-line">${rule === 'nomx' ? `×${p.ngCount}/${rp.m}` : `×${p.ngCount}`}</div>`;
+        } else {
+          big = p.score; unit = 'pt';
+        }
+
+        card.innerHTML = `
+          <div class="player-top">
+            <div class="player-name">${escapeHtml(p.name)}</div>
+            ${badge}
+          </div>
+          <div class="score-num">${big} <span style="font-size:1rem;font-weight:600;">${unit}</span></div>
+          ${sub}
+          <div class="stats">正答: ${p.okCount} / 誤答: ${p.ngCount}</div>
+          <div class="ox-buttons">
+            <button class="btn-o" ${locked ? 'disabled' : ''} onclick="answer('${p.id}', true)">○</button>
+            <button class="btn-x" ${locked ? 'disabled' : ''} onclick="answer('${p.id}', false)">×</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      const setHtml = (el, html) => {
+        if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+      };
+
+      setHtml(document.getElementById('playerManageList'), state.players.map(p => {
+        const winBtn = (rule === 'nomx' || rule === 'nomrest')
+          ? `<button onclick="toggleWon('${p.id}')">${p.won ? '勝ち抜け解除' : '勝ち抜け'}</button>` : '';
+        return `
+        <div class="row">
+          <input type="text" value="${escapeAttr(p.name)}" onchange="renamePlayer('${p.id}', this.value)" style="flex:1" />
+          ${winBtn}
+          <button onclick="toggleElim('${p.id}')">${p.eliminated ? '復帰' : (isTR ? '脱落切替' : '失格切替')}</button>
+          <button onclick="removePlayer('${p.id}')">削除</button>
+        </div>`;
+      }).join(''));
+
+      setHtml(document.getElementById('setManageList'), state.sets.map((s, idx) => `
+        <div class="set-block">
+          <div class="row">
+            <input type="text" value="${escapeAttr(s.name)}" onchange="updateSet(${idx}, 'name', this.value)" style="flex:1; min-width:100px" />
+            ${state.sets.length > 1 ? `<button onclick="removeSet(${idx})">削除</button>` : ''}
+          </div>
+          <div class="row">
+            <span class="lbl">正解</span>
+            <input class="big-in" type="number" value="${s.ok}" onchange="updateSet(${idx}, 'ok', Number(this.value))" />
+            <span class="lbl">点　誤答</span>
+            <input class="big-in" type="number" value="${s.ng}" onchange="updateSet(${idx}, 'ng', Number(this.value))" />
+            <span class="lbl">点</span>
+          </div>
+          <div class="row">
+            <span class="lbl">上位</span>
+            <input class="big-in" type="number" min="0" value="${winCount(s)}" onchange="updateSet(${idx}, 'win', Number(this.value))" />
+            <span class="lbl">名 勝ち抜け</span>
+          </div>
+          <div class="row">
+            <span class="lbl">下位</span>
+            <input class="big-in" type="number" min="0" value="${elimCount(s)}" onchange="updateSet(${idx}, 'elim', Number(this.value))" />
+            <span class="lbl">名 脱落</span>
+          </div>
+        </div>`).join(''));
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    function escapeAttr(s) { return escapeHtml(s); }
+
+    function markWon(p) {
+      if (capReached() && !p.won) return;   // 上限人数に達したら、それ以上は勝ち抜けにしない
+      const order = state.players.filter(x => x.won).length + 1;
+      p.won = true;
+      p.winOrder = order;
+    }
+
+    window.answer = function(id, isOk) {
+      const p = state.players.find(x => x.id === id);
+      if (!p || p.eliminated || p.won || isResting(p) || capReached()) return;
+      const rule = state.rule || 'timerace';
+      if (rule === 'timerace') {
+        const curSet = state.sets[state.currentSetIndex] || state.sets[0];
+        if (!curSet) return;
+        pushHistory();
+        if (isOk) {
+          p.score += Number(curSet.ok) || 0;
+          p.okCount += 1;
+        } else {
+          p.score += Number(curSet.ng) || 0;
+          p.ngCount += 1;
+        }
+      } else {
+        const { n, m } = getRuleParams(rule);
+        pushHistory();
+        if (rule === 'simple') {
+          if (isOk) { p.score += n; p.okCount += 1; }
+          else { p.score -= m; p.ngCount += 1; }
+        } else if (rule === 'nomx') {
+          if (isOk) {
+            p.okCount += 1;
+            if (p.okCount >= n) markWon(p);
+          } else {
+            p.ngCount += 1;
+            if (p.ngCount >= m) p.eliminated = true;
+          }
+        } else if (rule === 'nomrest') {
+          if (isOk) {
+            p.okCount += 1;
+            if (p.okCount >= n) markWon(p);
+          } else {
+            p.ngCount += 1;
+            p.rest = m;          // 次の問題からm問休み
+            p.justWrong = true;  // この問題の間は回答不可
+          }
+        }
+      }
+      saveState();
+    };
+
+    // n○m休：次の問題へ進める（休み中の人の残り休み数を1つ減らす）
+    window.nextQuestion = function() {
+      pushHistory();
+      state.questionNo = (state.questionNo || 1) + 1;
+      state.players.forEach(p => {
+        if (p.justWrong) p.justWrong = false;
+        else if ((p.rest || 0) > 0) p.rest -= 1;
+      });
+      saveState();
+    };
+
+    window.toggleWon = function(id) {
+      const p = state.players.find(x => x.id === id);
+      if (!p) return;
+      if (!p.won && capReached()) { alert('勝ち抜けの上限人数に達しています。'); return; }
+      pushHistory();
+      if (p.won) { p.won = false; p.winOrder = 0; }
+      else { markWon(p); p.eliminated = false; }
+      saveState();
+    };
+
+    window.updateRuleParam = function(key, val) {
+      const rule = state.rule || 'timerace';
+      if (rule === 'timerace') return;
+      const v = key === 'cap' ? Math.max(0, Math.floor(Number(val)) || 0) : Math.max(1, Math.floor(Number(val)) || 1);
+      state.rules = state.rules || {};
+      state.rules[rule] = { ...getRuleParams(rule), [key]: v };
+      saveState();
+    };
+
+    window.renamePlayer = function(id, val) {
+      const p = state.players.find(x => x.id === id);
+      if (p && val.trim()) {
+        p.name = val.trim();
+        saveState();
+      }
+    };
+
+    window.toggleElim = function(id) {
+      const p = state.players.find(x => x.id === id);
+      if (p) {
+        pushHistory();
+        p.eliminated = !p.eliminated;
+        saveState();
+      }
+    };
+
+    window.removePlayer = function(id) {
+      pushHistory();
+      state.players = state.players.filter(x => x.id !== id);
+      saveState();
+    };
+
+    window.updateSet = function(idx, key, val) {
+      if (!state.sets[idx]) return;
+      state.sets[idx][key] = key === 'name' ? val : Number(val);
+      saveState();
+    };
+
+    window.removeSet = function(idx) {
+      if (state.sets.length <= 1) return;
+      state.sets.splice(idx, 1);
+      if (state.currentSetIndex >= state.sets.length) state.currentSetIndex = state.sets.length - 1;
+      saveState();
+    };
+
+    document.getElementById('addPlayerBtn').onclick = () => {
+      const inp = document.getElementById('newPlayerName');
+      const name = inp.value.trim();
+      if (!name) return;
+      pushHistory();
+      state.players.push({
+        id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name,
+        score: 0,
+        okCount: 0,
+        ngCount: 0,
+        eliminated: false,
+        won: false,
+        winOrder: 0,
+        rest: 0,
+        justWrong: false
+      });
+      inp.value = '';
+      saveState();
+    };
+
+    document.getElementById('addSetBtn').onclick = () => {
+      state.sets.push({ name: `第${state.sets.length + 1}セット`, ok: 1, ng: -1, win: 0, elim: 2 });
+      saveState();
+    };
+
+    document.getElementById('setSelect').onchange = (e) => {
+      pushHistory();
+      state.currentSetIndex = Number(e.target.value);
+      saveState();
+    };
+
+    // セット終了の確定：勝ち抜け者・脱落者を反映して次のセットへ
+    function applySetEnd(winIds, elimIds) {
+      pushHistory();
+      const wasLast = state.currentSetIndex >= state.sets.length - 1;
+      state.players
+        .filter(p => winIds.includes(p.id))
+        .sort((a, b) => b.score - a.score)
+        .forEach(p => { p.eliminated = false; markWon(p); });
+      state.players.forEach(p => {
+        if (elimIds.includes(p.id)) p.eliminated = true;
+      });
+      if (state.currentSetIndex < state.sets.length - 1) {
+        state.currentSetIndex += 1;
+      }
+      state.setEndSeq = (Number(state.setEndSeq) || 0) + 1;
+      state.setEndLast = wasLast;
+      state.setEndElim = elimIds.slice();
+      state.setEndWin = winIds.slice();
+      state.timerRunning = false;
+      state.timerSeconds = state.defaultSeconds;
+      saveState();
+    }
+
+    // pool の中から count 名を選ぶ。dir='top'（得点が高い順）/ 'bottom'（低い順）。
+    // プレーオフが必要ならプレーオフ画面を開き、決まったら done(選ばれたid一覧, 確認済みか) を呼ぶ。
+    function resolveGroup(pool, count, dir, done, opts) {
+      opts = opts || {};
+      const kind = dir === 'top' ? 'win' : 'elim';
+      if (count <= 0) { done([], true); return; }
+      if (count >= pool.length) { done(pool.map(p => p.id), false); return; }
+      const byScore = dir === 'top' ? (a, b) => b.score - a.score : (a, b) => a.score - b.score;
+      const sorted = [...pool].sort(byScore);
+      if (state.tieMode === 'playoff') {
+        const cut = sorted[count - 1].score;
+        const definite = sorted.filter(p => dir === 'top' ? p.score > cut : p.score < cut);
+        const tie = sorted.filter(p => p.score === cut);
+        const need = count - definite.length;
+        if (tie.length > need) {
+          openPlayoff(kind, definite.map(p => p.id), tie.map(p => p.id), need, cut, ids => done(ids, true), opts);
+          return;
+        }
+        done(sorted.slice(0, count).map(p => p.id), false);
+        return;
+      }
+      if (opts.final) { done(pickChampion(pool), false); return; }
+      done(dir === 'top' ? pickTopN(pool, count) : pickBottomN(pool, count), false);
+    }
+
+    document.getElementById('elimBtn').onclick = () => {
+      const active = state.players.filter(p => !p.eliminated && !p.won);
+      if (active.length === 0) return;
+      const curSet = state.sets[state.currentSetIndex] || state.sets[0];
+      if (state.currentSetIndex >= state.sets.length - 1) {   // 最終セット：下位ではなく、上位を1名（優勝者）に決める
+        resolveGroup(active, 1, 'top', (winIds, ok) => {
+          if (!ok) {
+            const nm = state.players.filter(p => winIds.includes(p.id)).map(p => p.name).join(' / ');
+            if (!confirm(`最終セットを終了します。\n優勝：${nm}`)) return;
+          }
+          applySetEnd(winIds, []);
+        }, { final: true });
+        return;
+      }
+      const W = Math.min(winCount(curSet), active.length);
+      const M = Math.min(elimCount(curSet), active.length - W);
+      if (W === 0 && M === 0) {
+        if (!confirm('勝ち抜け・脱落なしでセットを終了しますか？')) return;
+        applySetEnd([], []);
+        return;
+      }
+      // 先に勝ち抜け（上位）を決め、残りの中から脱落（下位）を決める
+      resolveGroup(active, W, 'top', (winIds, winOk) => {
+        const rest = active.filter(p => !winIds.includes(p.id));
+        resolveGroup(rest, M, 'bottom', (elimIds, elimOk) => {
+          if (!(winOk && elimOk)) {
+            const names = ids => state.players.filter(p => ids.includes(p.id)).map(p => p.name).join(' / ') || 'なし';
+            if (!confirm(`セットを終了します。\n勝ち抜け：${names(winIds)}\n脱落：${names(elimIds)}`)) return;
+          }
+          applySetEnd(winIds, elimIds);
+        });
+      });
+    };
+
+    // ---- プレーオフ画面 ----
+    let playoff = null;   // { kind:'win'|'elim', definiteIds, tieIds, need, score, po:{id:点}, chosen:[id], cb }
+    const poOverlay = document.getElementById('playoffOverlay');
+    function nameOf(id) {
+      const p = state.players.find(x => x.id === id);
+      return p ? p.name : '';
+    }
+    function openPlayoff(kind, definiteIds, tieIds, need, score, cb, opts) {
+      playoff = { kind, definiteIds, tieIds, need, score, po: {}, chosen: [], cb, final: !!(opts && opts.final) };
+      tieIds.forEach(id => { playoff.po[id] = 0; });
+      document.getElementById('playoffMsg').textContent = '';
+      poOverlay.style.display = 'flex';
+      renderPlayoff();
+    }
+    function closePlayoff() {
+      playoff = null;
+      poOverlay.style.display = 'none';
+    }
+    function renderPlayoff() {
+      if (!playoff) return;
+      const { kind, definiteIds, tieIds, need, score, po, chosen } = playoff;
+      const verb = playoff.final ? '優勝' : (kind === 'win' ? '勝ち抜け' : '脱落');
+      document.getElementById('playoffTitle').textContent = playoff.final ? 'プレーオフ（優勝者を決定）' : `プレーオフ（${verb}）`;
+      let info = `<b>${tieIds.map(id => escapeHtml(nameOf(id))).join(' / ')}</b> が ${score}pt で並んでいます。` +
+        `この中から<b>${need}名</b>が${playoff.final ? '優勝します' : (kind === 'win' ? '勝ち抜けます' : '脱落します')}。プレーオフ（○＝+1 / ×＝−1）で決め、${verb}させる人にチェックしてください。`;
+      if (definiteIds.length) {
+        info += `<br>確定${verb}：${definiteIds.map(id => escapeHtml(nameOf(id))).join(' / ')}`;
+      }
+      document.getElementById('playoffInfo').innerHTML = info;
+      document.getElementById('playoffList').innerHTML = tieIds.map(id => `
+        <div class="row po-row">
+          <div class="po-name">${escapeHtml(nameOf(id))}</div>
+          <button class="btn-o" onclick="poAdd('${id}', 1)">○</button>
+          <button class="btn-x" onclick="poAdd('${id}', -1)">×</button>
+          <span class="po-score">${po[id] > 0 ? '+' : ''}${po[id]}</span>
+          <label class="muted"><input type="checkbox" ${chosen.includes(id) ? 'checked' : ''} onchange="poToggle('${id}')" /> ${verb}</label>
+        </div>`).join('');
+      const okBtn = document.getElementById('playoffOkBtn');
+      okBtn.textContent = `${verb}確定（${chosen.length}/${need}）`;
+      okBtn.disabled = chosen.length !== need;
+    }
+    window.poAdd = function(id, d) {
+      if (!playoff) return;
+      playoff.po[id] += d;
+      renderPlayoff();
+    };
+    window.poToggle = function(id) {
+      if (!playoff) return;
+      const i = playoff.chosen.indexOf(id);
+      if (i >= 0) playoff.chosen.splice(i, 1); else playoff.chosen.push(id);
+      renderPlayoff();
+    };
+    document.getElementById('playoffAutoBtn').onclick = () => {
+      if (!playoff) return;
+      const { kind, tieIds, need, po } = playoff;
+      // 勝ち抜けならプレーオフ得点の高い順、脱落なら低い順に並べる
+      const sorted = [...tieIds].sort((a, b) => kind === 'win' ? po[b] - po[a] : po[a] - po[b]);
+      const msg = document.getElementById('playoffMsg');
+      if (sorted[need] !== undefined && po[sorted[need - 1]] === po[sorted[need]]) {
+        playoff.chosen = [];
+        msg.textContent = 'プレーオフでも同点です。○×で続けて決着をつけるか、手動でチェックしてください。';
+      } else {
+        playoff.chosen = sorted.slice(0, need);
+        msg.textContent = '';
+      }
+      renderPlayoff();
+    };
+    document.getElementById('playoffOkBtn').onclick = () => {
+      if (!playoff || playoff.chosen.length !== playoff.need) return;
+      const ids = [...playoff.definiteIds, ...playoff.chosen];
+      const cb = playoff.cb;
+      closePlayoff();
+      cb(ids);
+    };
+    document.getElementById('playoffCancelBtn').onclick = closePlayoff;
+
+    // ---- ルール切替・設定 ----
+    function resetRoundState() {
+      state.players.forEach(p => {
+        p.score = 0; p.okCount = 0; p.ngCount = 0;
+        p.eliminated = false; p.won = false; p.winOrder = 0;
+        p.rest = 0; p.justWrong = false;
+      });
+      state.questionNo = 1;
+      state.currentSetIndex = 0;
+      state.setEndSeq = 0; state.setEndLast = false; state.setEndElim = []; state.setEndWin = [];
+      state.timerRunning = false;
+      state.timerSeconds = state.defaultSeconds;
+    }
+    document.getElementById('ruleSelect').onchange = (e) => {
+      const next = e.target.value;
+      if (next === (state.rule || 'timerace')) return;
+      if (!confirm('ルールを切り替えます。点数・勝ち抜け・脱落の状態をリセットします（名前と設定は残ります）。よろしいですか？')) {
+        e.target.value = state.rule || 'timerace';
+        return;
+      }
+      pushHistory();
+      resetRoundState();
+      state.rule = next;
+      saveState();
+    };
+    document.getElementById('tieSelect').onchange = (e) => {
+      state.tieMode = e.target.value === 'playoff' ? 'playoff' : 'auto';
+      saveState();
+    };
+    document.getElementById('nextQBtn').onclick = () => window.nextQuestion();
+
+    // ---- 表示テーマ（ライト／ナイトモード）。この端末だけの設定 ----
+    const MOON_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    const SUN_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+    function currentTheme() {
+      return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    }
+    function applyTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      document.getElementById('metaTheme').setAttribute('content', t === 'dark' ? '#0f172a' : '#ffffff');
+      document.getElementById('themeLightBtn').setAttribute('aria-pressed', String(t === 'light'));
+      document.getElementById('themeDarkBtn').setAttribute('aria-pressed', String(t === 'dark'));
+      const tb = document.getElementById('themeBtn');
+      tb.innerHTML = t === 'dark' ? SUN_ICON : MOON_ICON;   // ライト中は月（ナイトモードへ）、ナイト中は太陽（ライトへ）
+      tb.title = t === 'dark' ? 'ライトに切り替え' : 'ナイトモードに切り替え';
+      tb.setAttribute('aria-label', tb.title);
+    }
+    function setTheme(t) {
+      try { localStorage.setItem('quiz_theme', t); } catch (e) {}
+      applyTheme(t);
+    }
+    document.getElementById('themeBtn').onclick = () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+    document.getElementById('themeLightBtn').onclick = () => setTheme('light');
+    document.getElementById('themeDarkBtn').onclick = () => setTheme('dark');
+    applyTheme(currentTheme());
+
+    // ---- 設定画面（歯車マーク） ----
+    const settingsOverlay = document.getElementById('settingsOverlay');
+    function openSettings() {
+      settingsOverlay.style.display = 'block';
+      settingsOverlay.scrollTop = 0;
+    }
+    function closeSettings() { settingsOverlay.style.display = 'none'; }
+    document.getElementById('settingsBtn').onclick = openSettings;
+    document.getElementById('settingsCloseBtn').onclick = closeSettings;
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && settingsOverlay.style.display !== 'none'
+          && document.getElementById('roomOverlay').style.display === 'none'
+          && document.getElementById('playoffOverlay').style.display === 'none') closeSettings();
+    });
+    function doRoundReset() {
+      if (!confirm('全員の点数・勝ち抜け・脱落の状態をリセットしますか？（名前と設定は残ります）')) return;
+      pushHistory();
+      resetRoundState();
+      saveState();
+    }
+    function doResetAll() {
+      if (!confirm('すべての点数・セット・脱落状態を初期化しますか？')) return;
+      state = defaultState();
+      saveState();
+    }
+    ['roundResetBtn', 'mainRoundResetBtn'].forEach(id => { document.getElementById(id).onclick = doRoundReset; });
+    ['resetAllBtn', 'mainResetAllBtn'].forEach(id => { document.getElementById(id).onclick = doResetAll; });
+
+    document.getElementById('undoBtn').onclick = () => {
+      const prev = state.history.pop();
+      if (!prev) return;
+      if (prev.rule) state.rule = prev.rule;
+      if (prev.questionNo != null) state.questionNo = prev.questionNo;
+      state.currentSetIndex = prev.currentSetIndex;
+      state.sets = prev.sets;
+      state.players = prev.players;
+      state.timerSeconds = prev.timerSeconds;
+      if ('setEndSeq' in prev) {
+        state.setEndSeq = prev.setEndSeq; state.setEndLast = prev.setEndLast;
+        state.setEndElim = prev.setEndElim; state.setEndWin = prev.setEndWin;
+      }
+      state.timerRunning = false;
+      saveState();
+    };
+
+    document.getElementById('timerToggleBtn').onclick = () => {
+      state.timerRunning = !state.timerRunning;
+      saveState();
+    };
+
+    document.getElementById('timerResetBtn').onclick = () => {
+      state.timerRunning = false;
+      state.timerSeconds = state.defaultSeconds;
+      saveState();
+    };
+
+    document.getElementById('timerSecInput').onchange = (e) => {
+      const v = Math.max(10, Number(e.target.value) || 300);
+      state.defaultSeconds = v;
+      state.timerSeconds = v;
+      state.timerRunning = false;
+      saveState();
+    };
+
+    setInterval(() => {
+      if (state.timerRunning) {
+        if (state.timerSeconds > 0) {
+          state.timerSeconds -= 1;
+          saveState(isHost || connections.length > 0);
+        } else {
+          state.timerRunning = false;
+          saveState();
+        }
+      }
+    }, 1000);
+
+    // =====================================================================
+    // PC表示画面（スチームパンク）。stateを読むだけで、stateは一切書き換えない。
+    // 直前のstateとの差分から、歯車・リーチ・勝ち抜け・シャッター・優勝演出を発火する。
+    // =====================================================================
+    Stage = (function () {
+      const $ = (id) => document.getElementById(id);
+      const root = $('displayStage'), row = $('stRow'), titleEl = $('stTitle'), subEl = $('stSub'), overlay = $('stOverlay');
+      const views = new Map();
+      const timers = new Set();
+      let prev = null, revealActive = false, revealTimer = null, champSeq = null, ovDismissed = null;
+      const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
+      const clearTimer = (t) => { if (t) { clearTimeout(t); timers.delete(t); } };
+
+      const REVEAL_MS = 12000;     // タイムレース：得点を見せておく時間（シャッターが閉まり切るまで）
+      const SHUTTER_DELAY = 5600;  // タイムレース：歯車が回って得点が出てから、シャッターが落ち始めるまで
+      const GEAR_REVEAL_MS = 2600; // タイムレース：歯車がゆっくり重く回る時間
+      const SCORE_SHOW_MS = 1300;  // 　　〃　　　　：回り始めてから得点が現れるまで
+      const CHAMP_DELAY = 5400;    // 最終セット：得点表示から優勝演出まで
+
+      function ord(n) {
+        const m100 = n % 100, m10 = n % 10;
+        if (m100 >= 11 && m100 <= 13) return n + 'th';
+        return n + (m10 === 1 ? 'st' : m10 === 2 ? 'nd' : m10 === 3 ? 'rd' : 'th');
+      }
+      function gearPath(teeth, rOut, rIn) {
+        let d = ''; const step = 2 * Math.PI / teeth;
+        for (let i = 0; i < teeth; i++) {
+          const a = i * step;
+          [[rIn, a - step * .30], [rOut, a - step * .17], [rOut, a + step * .17], [rIn, a + step * .30]].forEach(([r, t], j) => {
+            d += (i === 0 && j === 0 ? 'M' : 'L') + (r * Math.cos(t)).toFixed(2) + ' ' + (r * Math.sin(t)).toFixed(2) + ' ';
+          });
+        }
+        return d + 'Z';
+      }
+      function gearSvg() {
+        return `<svg class="gear" viewBox="-60 -60 120 120" aria-hidden="true">` +
+          `<path d="${gearPath(16, 58, 49)}" fill="#B89B5E" stroke="#8A7240" stroke-width="1" stroke-linejoin="round"/></svg>`;
+      }
+
+      // ---- 明るい石の質感をcanvasで生成（起動後、最初の表示時に1回だけ） ----
+      let basaltReady = false;
+      function makeBasalt() {
+        if (basaltReady) return; basaltReady = true;
+        try {
+          const W = 360, H = 720, c = document.createElement('canvas'); c.width = W; c.height = H;
+          const g = c.getContext('2d'); const img = g.createImageData(W, H), d = img.data;
+          let seed = 20261216; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+          const lat = (n) => { const a = new Float32Array((n + 2) * (2 * n + 3)); for (let i = 0; i < a.length; i++) a[i] = rnd(); return a; };
+          const oct = [[6, .5], [12, .26], [24, .13], [48, .08], [96, .045]].map(([n, w]) => ({ n, w, a: lat(n) }));
+          const noise = (o, x, y) => {
+            const fx = x * o.n, fy = y * o.n * 2, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+            const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), s = o.n + 2;
+            const v00 = o.a[iy * s + ix], v10 = o.a[iy * s + ix + 1], v01 = o.a[(iy + 1) * s + ix], v11 = o.a[(iy + 1) * s + ix + 1];
+            return (v00 * (1 - sx) + v10 * sx) * (1 - sy) + (v01 * (1 - sx) + v11 * sx) * sy;
+          };
+          const hgt = new Float32Array(W * H);
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            let h = 0; for (const o of oct) h += noise(o, x / W, y / H) * o.w;
+            hgt[y * W + x] = h + (rnd() - .5) * .05;            // 細かいザラつき
+          }
+          const pore = lat(70);
+          const Lx = -.52, Ly = -.68, Lz = .52;
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            const i = y * W + x, xl = hgt[y * W + Math.max(0, x - 1)], xr = hgt[y * W + Math.min(W - 1, x + 1)];
+            const yu = hgt[Math.max(0, y - 1) * W + x], yd = hgt[Math.min(H - 1, y + 1) * W + x];
+            let nx = (xl - xr) * 11, ny = (yu - yd) * 11; const nl = Math.sqrt(nx * nx + ny * ny + 1); nx /= nl; ny /= nl; const nz = 1 / nl;
+            const lam = Math.max(0, nx * Lx + ny * Ly + nz * Lz);
+            let lum = 78 + 92 * lam + hgt[i] * 22;
+            const pv = noise({ n: 70, a: pore }, x / W, y / H);   // 気孔（小さな暗い穴）
+            if (pv > .8) lum *= .38 + (1 - pv) * 1.4;
+            if (rnd() < .007) lum += 26 + rnd() * 22;               // 細かな明るい粒
+            const k = 4 * (y * W + x);
+            d[k] = Math.min(255, lum * 1.03); d[k + 1] = Math.min(255, lum); d[k + 2] = Math.min(255, lum * .94); d[k + 3] = 255;
+          }
+          g.putImageData(img, 0, 0);
+          const crack = (x0, w0, dark) => {                       // 柱状節理のような縦のひび
+            g.beginPath(); let x = x0; g.moveTo(x, 0);
+            for (let y = 0; y <= H; y += 22) { x += (rnd() - .5) * w0; g.lineTo(x, y); }
+            g.lineWidth = dark; g.strokeStyle = 'rgba(20,18,15,.7)'; g.stroke();
+            g.lineWidth = .9; g.strokeStyle = 'rgba(255,252,244,.28)'; g.translate(1.4, .8); g.stroke(); g.setTransform(1, 0, 0, 1, 0, 0);
+          };
+          crack(W * .24, 15, 1.7); crack(W * .71, 17, 1.4); crack(W * .5, 9, 1);
+          for (let i = 0; i < 3; i++) {                           // 風化による斜めの欠け筋
+            const x = rnd() * W, y = rnd() * H * .9, l = 30 + rnd() * 70;
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x + l * .6, y + l * .8);
+            g.lineWidth = 1.2; g.strokeStyle = 'rgba(20,18,15,.55)'; g.stroke();
+          }
+          root.style.setProperty('--basalt', `url(${c.toDataURL('image/jpeg', .88)})`);
+        } catch (e) { /* 生成できない環境では単色の石になる */ }
+      }
+      // 風化して欠けた四隅（扉ごとに形が違う）
+      function chipPath() {
+        const r = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
+        const q = [];
+        q.push(`0 ${r(1.2, 1.8)}cqh`, `${r(.3, .7)}cqh ${r(.6, 1)}cqh`, `${r(.8, 1.2)}cqh ${r(.2, .5)}cqh`, `${r(1.2, 1.8)}cqh 0`);
+        q.push(`calc(100% - ${r(1.2, 1.8)}cqh) 0`, `calc(100% - ${r(.8, 1.2)}cqh) ${r(.2, .5)}cqh`, `calc(100% - ${r(.3, .7)}cqh) ${r(.6, 1)}cqh`, `100% ${r(1.2, 1.8)}cqh`);
+        q.push(`calc(100% - ${r(.2, .6)}cqh) ${r(38, 62)}%`);
+        q.push(`100% calc(100% - ${r(1.2, 1.8)}cqh)`, `calc(100% - ${r(.3, .7)}cqh) calc(100% - ${r(.6, 1)}cqh)`, `calc(100% - ${r(.8, 1.2)}cqh) calc(100% - ${r(.2, .5)}cqh)`, `calc(100% - ${r(1.2, 1.8)}cqh) 100%`);
+        q.push(`${r(1.2, 1.8)}cqh 100%`, `${r(.8, 1.2)}cqh calc(100% - ${r(.2, .5)}cqh)`, `${r(.3, .7)}cqh calc(100% - ${r(.6, 1)}cqh)`, `0 calc(100% - ${r(1.2, 1.8)}cqh)`);
+        q.push(`${r(.2, .6)}cqh ${r(30, 55)}%`);
+        return `polygon(${q.join(', ')})`;
+      }
+
+      // ---- スナップショット（stateから表示に必要な値だけを取り出す） ----
+      function snapshot() {
+        const rule = state.rule || 'timerace';
+        const rp = getRuleParams(rule);
+        const isN = rule === 'nomx' || rule === 'nomrest';
+        const cap = winCap();
+        const wonCount = state.players.filter(x => x.won).length;
+        const capEnded = cap > 0 && wonCount >= cap;
+        const seq = Number(state.setEndSeq) || 0;
+        const last = !!state.setEndLast && seq > 0;
+        const elimSet = new Set(state.setEndElim || []);
+        const winSet = new Set(state.setEndWin || []);
+        const players = state.players.map(p => {
+          const out = !!p.eliminated, won = !!p.won;
+          const resting = rule === 'nomrest' && !out && !won && ((p.rest || 0) > 0 || !!p.justWrong);
+          const ok = p.okCount || 0, ng = p.ngCount || 0;
+          return {
+            id: p.id, name: String(p.name || ''), big: isN ? ok : (p.score || 0), score: p.score || 0,
+            sub: rule === 'nomx' ? `${Math.min(ng, 12)}/${rp.m}` : '',
+            won, winOrder: p.winOrder || 0, out, resting, tr: rule === 'timerace',
+            reach: isN && rp.n >= 2 && !won && !out && ok === rp.n - 1,
+            fail: rule === 'nomx' && out,
+            trShut: rule === 'timerace' && out && !(last && elimSet.has(p.id))
+          };
+        });
+        let champs = [];
+        if (rule === 'timerace' && last && winSet.size) {
+          champs = players.filter(p => winSet.has(p.id)).map(p => p.id);
+        } else if (rule === 'timerace' && last) {
+          const cand = players.filter(p => (!p.out && !p.won) || elimSet.has(p.id) || winSet.has(p.id));
+          const pool = cand.length ? cand : players;
+          const top = Math.max(...pool.map(p => p.score));
+          champs = pool.filter(p => p.score === top).map(p => p.id);
+        }
+        const curSet = state.sets[state.currentSetIndex] || state.sets[0];
+        return { rule, rp, cap, wonCount, capEnded, seq, last, players, champs,
+                 title: rule === 'timerace' ? 'タイムレース' + (curSet ? '　' + curSet.name : '') : ruleTitle() };
+      }
+
+      // ---- 列（プレイヤー）の生成 ----
+      function makeView(p) {
+        const col = document.createElement('div'); col.className = 'col';
+        col.innerHTML =
+          `<div class="slot"></div><div class="unit">` +
+          `<div class="nameplate"><span class="nm"></span><span class="stamp">失格</span></div>` +
+          `<div class="gearplate">${gearSvg()}<div class="face"><span class="num">0</span></div></div><div class="miss"></div>` +
+          `<div class="shutter"><span class="rune">休</span></div></div>`;
+        const v = { id: p.id, col, slot: col.querySelector('.slot'), unit: col.querySelector('.unit'),
+          nm: col.querySelector('.nm'), plate: col.querySelector('.gearplate'), gear: col.querySelector('.gear'),
+          face: col.querySelector('.face'), num: col.querySelector('.num'), miss: col.querySelector('.miss'),
+          shutter: col.querySelector('.shutter'), angle: 0, big: null, badge: '', badgeEl: null,
+          shut: 'open', pending: null, anims: [] };
+        v.shutter.style.setProperty('--chip', chipPath());
+        return v;
+      }
+      function syncColumns(cur) {
+        const ids = new Set(cur.players.map(p => p.id));
+        views.forEach((v, id) => { if (!ids.has(id)) { clearTimer(v.pending); v.col.remove(); views.delete(id); } });
+        cur.players.forEach(p => { if (!views.has(p.id)) views.set(p.id, makeView(p)); });
+        const want = cur.players.map(p => views.get(p.id).col);
+        const have = Array.from(row.children);
+        if (want.length !== have.length || want.some((c, i) => c !== have[i])) want.forEach(c => row.appendChild(c));
+        root.style.setProperty('--n', String(Math.max(1, cur.players.length)));
+      }
+
+      // ---- 歯車の回転と数字の切り替え ----
+      function setNumStatic(v, big) {
+        v.anims.forEach(a => { try { a.cancel(); } catch (e) {} }); v.anims = [];
+        const t = String(big);
+        v.num.textContent = t;
+        v.face.style.setProperty('--fs', t.length <= 2 ? '1' : t.length === 3 ? '.8' : '.62');
+      }
+      // 歯車の回転は数字の切り替えとは別に管理する（数字側のcancelで歯車が途中で戻らないように）
+      function curAngle(v) {
+        if (!v.gearAnim) return v.angle;
+        try {
+          const m = new DOMMatrix(getComputedStyle(v.gear).transform), c = Math.atan2(m.b, m.a) * 180 / Math.PI;
+          const mod = (x) => ((x % 360) + 360) % 360;
+          return v.gdir >= 0 ? v.angle - mod(v.angle - c) : v.angle + mod(c - v.angle);
+        } catch (e) { return v.angle; }
+      }
+      function startGear(v, delta, duration, easing) {
+        const a0 = curAngle(v);
+        if (v.gearAnim) { try { v.gearAnim.cancel(); } catch (e) {} v.gearAnim = null; }
+        const a1 = a0 + delta; v.angle = a1; v.gdir = delta >= 0 ? 1 : -1;
+        v.gear.style.transform = `rotate(${a0}deg)`;
+        const ga = v.gear.animate([{ transform: `rotate(${a0}deg)` }, { transform: `rotate(${a1}deg)` }], { duration, easing, fill: 'forwards' });
+        v.gearAnim = ga;
+        ga.onfinish = () => { v.gear.style.transform = `rotate(${v.angle}deg)`; try { ga.cancel(); } catch (e) {} if (v.gearAnim === ga) v.gearAnim = null; };
+      }
+      function spin(v, dir, big) {
+        v.anims.forEach(a => { try { a.cancel(); } catch (e) {} }); v.anims = [];
+        if (dir > 0) startGear(v, 180, 1900, 'cubic-bezier(.55,0,.25,1)');    // 加点：右回り（時計回り）に、ゆっくり重く
+        else startGear(v, -270, 440, 'cubic-bezier(.05,.75,.2,1)');          // 減点：左回り（反時計回り）に、素早く
+        const s = dir > 0 ? -1 : 1, delay = dir > 0 ? 520 : 60, d1 = dir > 0 ? 260 : 120;
+        const out = v.num.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: `translateY(${s * 80}%)`, opacity: 0 }], { duration: d1, delay, easing: 'ease-in', fill: 'forwards' });
+        v.anims.push(out);
+        out.onfinish = () => {
+          setNumStatic(v, big);
+          const inn = v.num.animate([{ transform: `translateY(${-s * 80}%)`, opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }],
+            { duration: dir > 0 ? 460 : 220, easing: 'cubic-bezier(.2,1.25,.4,1)' });
+          v.anims.push(inn);
+        };
+      }
+      // タイムレースのセット終了：歯車がゆっくり重く右回りに回り、途中で得点が現れる
+      function stopReveal(v) {
+        (v.revT || []).forEach(clearTimer); v.revT = []; v.revealing = false;
+      }
+      function revealGear(v, big, delay) {
+        stopReveal(v); v.revealing = true;
+        v.anims.forEach(a => { try { a.cancel(); } catch (e) {} }); v.anims = [];
+        const t = String(big);
+        v.num.textContent = t;
+        v.face.style.setProperty('--fs', t.length <= 2 ? '1' : t.length === 3 ? '.8' : '.62');
+        v.col.classList.add('sc-off');
+        const t1 = later(() => {
+          startGear(v, 300, GEAR_REVEAL_MS, 'cubic-bezier(.55,0,.2,1)');
+        }, delay);
+        const t2 = later(() => { v.col.classList.remove('sc-off'); v.revealing = false; }, delay + SCORE_SHOW_MS);
+        v.revT = [t1, t2];
+      }
+
+      // ---- バッジ（リーチ / 勝ち抜け順位） ----
+      function setBadge(v, p, animate) {
+        const key = p.won && !p.tr ? 'win:' + ord(p.winOrder || 1) : p.reach ? 'reach' : '';   // タイムレースでは順位（1st など）を出さない
+        if (key === v.badge) return;
+        const was = v.badge; v.badge = key;
+        if (!key) { if (v.badgeEl) { v.badgeEl.remove(); v.badgeEl = null; } return; }
+        if (was.startsWith('win:') && key.startsWith('win:') && v.badgeEl) { v.badgeEl.querySelector('.t').textContent = key.slice(4); return; }
+        if (v.badgeEl) v.badgeEl.remove();
+        const el = document.createElement('div');
+        if (key === 'reach') { el.className = 'badge reach' + (animate ? ' entry' : ''); el.textContent = 'リーチ'; }
+        else { el.className = 'badge win' + (animate ? ' entry' : ''); el.innerHTML = `<span class="t">${key.slice(4)}</span>`; }
+        v.slot.appendChild(el); v.badgeEl = el;
+        if (animate) { v.slot.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-.5cqh,.6cqh)' }, { transform: 'translate(.5cqh,-.4cqh)' }, { transform: 'translate(0,0)' }], { duration: 380, delay: key === 'reach' ? 330 : 360 }); }
+      }
+
+      // ---- シャッター ----
+      function shutterClass(v, ...cls) {
+        const s = v.shutter; s.classList.remove('drop', 'drop-slow', 'lift'); void s.offsetWidth; cls.forEach(c => s.classList.add(c));
+      }
+      function applyShutter(v, closed, kind, staticNow) {
+        if (closed) {
+          v.shut = 'closed'; v.shutter.dataset.kind = kind;
+          if (staticNow) { v.shutter.classList.remove('drop', 'drop-slow', 'lift'); v.shutter.classList.add('closed'); return; }
+          v.shutter.classList.add('closed');
+          const slow = kind === 'cap';
+          shutterClass(v, slow ? 'drop-slow' : 'drop');
+          v.unit.classList.remove('slam', 'slow'); void v.unit.offsetWidth;
+          v.unit.classList.add('slam'); if (slow) v.unit.classList.add('slow');
+          later(() => v.unit.classList.remove('slam', 'slow'), slow ? 4000 : 2500);
+        } else {
+          v.shut = 'open';
+          if (staticNow) { v.shutter.classList.remove('closed', 'drop', 'drop-slow', 'lift'); return; }
+          v.shutter.classList.remove('closed');
+          shutterClass(v, 'lift');
+          later(() => { if (v.shut === 'open') v.shutter.classList.remove('lift'); }, 360);
+        }
+      }
+      function updateShutter(v, p, cur, baseline, setEnd) {
+        const kind = cur.capEnded && !p.won ? 'cap' : p.resting ? 'rest' : 'elim';
+        const closed = (cur.capEnded && !p.won) || p.resting || p.trShut;
+        if (closed) {
+          if (v.shut === 'closed') { v.shutter.dataset.kind = kind; return; }
+          if (v.pending) return;
+          if (baseline) applyShutter(v, true, kind, true);
+          else if (kind === 'elim' && setEnd) v.pending = later(() => { v.pending = null; applyShutter(v, true, 'elim', false); }, SHUTTER_DELAY);
+          else applyShutter(v, true, kind, false);
+        } else {
+          if (v.pending) { clearTimer(v.pending); v.pending = null; }
+          if (v.shut === 'closed') applyShutter(v, false, kind, baseline);
+        }
+      }
+
+      // =====================================================================
+      // 優勝演出の舞台：鋲打ちの鉄の壁・巨大な鋳鉄の歯車・真鍮の管と圧力弁（SVG）と、高圧の蒸気・渦・床の霧（canvas）
+      // =====================================================================
+      const SCENE_W = 1600, SCENE_H = 900;
+      const CENTER = [800, 440];
+      const NOZZLES = [
+        { x: 330, y: 262, side: -1 }, { x: 330, y: 650, side: -1 },
+        { x: 1270, y: 262, side: 1 }, { x: 1270, y: 650, side: 1 },
+        { x: 585, y: 236, side: 0 }, { x: 1015, y: 236, side: 0 }
+      ].map(n => {
+        const ang = Math.atan2(CENTER[1] - n.y, CENTER[0] - n.x);
+        return Object.assign(n, { ang, bx: n.x - Math.cos(ang) * 118, by: n.y - Math.sin(ang) * 118 });
+      });
+      const f1 = (n) => Math.round(n * 10) / 10;
+      // 金属の質感（円柱の陰影・鋲・歯車の面）に使うグラデーション。p はid の接頭辞（同じ文書内で重複しないように）
+      function metalDefs(p) {
+        const lin = (id, vert, stops) => `<linearGradient id="${p}${id}" x1="0" y1="0" x2="${vert ? 0 : 1}" y2="${vert ? 1 : 0}">` +
+          stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('') + `</linearGradient>`;
+        const brass = [[0, '#170e04'], [.1, '#4a3311'], [.28, '#94712f'], [.4, '#e2c985'], [.47, '#f4e3a8'], [.55, '#b48f45'], [.74, '#664a1b'], [.9, '#352409'], [1, '#110a03']];
+        const iron = [[0, '#080706'], [.14, '#262220'], [.34, '#5a534b'], [.44, '#8e867a'], [.52, '#5e5850'], [.78, '#2a2622'], [1, '#090807']];
+        return lin('bH', true, brass) + lin('bV', false, brass) + lin('iH', true, iron) + lin('iV', false, iron) +
+          `<radialGradient id="${p}bR" cx=".36" cy=".32" r=".72"><stop offset="0" stop-color="#f4e3a8"/><stop offset=".35" stop-color="#b48f45"/><stop offset=".8" stop-color="#4a3311"/><stop offset="1" stop-color="#170e04"/></radialGradient>` +
+          `<radialGradient id="${p}iR" cx=".36" cy=".32" r=".72"><stop offset="0" stop-color="#9a9286"/><stop offset=".4" stop-color="#4c463f"/><stop offset="1" stop-color="#0c0b0a"/></radialGradient>` +
+          `<radialGradient id="${p}rv" cx=".34" cy=".3" r=".75"><stop offset="0" stop-color="#fff2c4"/><stop offset=".3" stop-color="#b8944c"/><stop offset=".75" stop-color="#3e2b0e"/><stop offset="1" stop-color="#0d0803"/></radialGradient>` +
+          `<radialGradient id="${p}rvI" cx=".34" cy=".3" r=".75"><stop offset="0" stop-color="#c9c1b4"/><stop offset=".35" stop-color="#5c554d"/><stop offset="1" stop-color="#0b0a09"/></radialGradient>` +
+          `<radialGradient id="${p}gB" cx=".42" cy=".36" r=".7"><stop offset="0" stop-color="#d9bd78"/><stop offset=".45" stop-color="#9c7a36"/><stop offset=".85" stop-color="#553d15"/><stop offset="1" stop-color="#24180a"/></radialGradient>` +
+          `<radialGradient id="${p}gI" cx=".42" cy=".36" r=".7"><stop offset="0" stop-color="#6a635a"/><stop offset=".5" stop-color="#3a3530"/><stop offset="1" stop-color="#121010"/></radialGradient>`;
+      }
+      // 円柱の管：直線区間を、管の向きに直交する陰影で塗る。継ぎ目は球形の継手
+      function pipeSvg(pts, w, mat) {
+        const m = mat || 'b'; let s = '', j = '';
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], hz = Math.abs(y2 - y1) < Math.abs(x2 - x1);
+          const rx = hz ? Math.min(x1, x2) : x1 - w / 2, ry = hz ? y1 - w / 2 : Math.min(y1, y2);
+          const rw = hz ? Math.abs(x2 - x1) : w, rh = hz ? w : Math.abs(y2 - y1);
+          s += `<rect x="${f1(rx - 2)}" y="${f1(ry - 2)}" width="${f1(rw + 4)}" height="${f1(rh + 4)}" fill="#0a0602"/>` +
+               `<rect x="${f1(rx)}" y="${f1(ry)}" width="${f1(rw)}" height="${f1(rh)}" fill="url(#${m}${hz ? 'H' : 'V'})"/>`;
+          if (i > 0) j += `<circle cx="${x1}" cy="${y1}" r="${f1(w * .62)}" fill="url(#${m}R)" stroke="#0a0602" stroke-width="2.5"/>`;
+        }
+        return s + j;
+      }
+      function rivet(x, y, r, iron) { return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="url(#${iron ? 'rvI' : 'rv'})" stroke="#0a0602" stroke-width=".8"/>`; }
+      // 管の継ぎ目の重いフランジ（ボルト留め）。horizPipe=true：水平な管をまたぐ縦長の帯
+      function flangeSvg(x, y, horizPipe, w) {
+        const L = w + 26, T = 18, rw = horizPipe ? T : L, rh = horizPipe ? L : T;
+        let b = '';
+        for (let i = -1; i <= 1; i += 2) {
+          const bx = x + (horizPipe ? 0 : i * (L / 2 - 7)), by = y + (horizPipe ? i * (L / 2 - 7) : 0);
+          b += rivet(bx, by, 4.2);
+        }
+        return `<rect x="${f1(x - rw / 2 - 2)}" y="${f1(y - rh / 2 - 2)}" width="${rw + 4}" height="${rh + 4}" rx="3" fill="#0a0602"/>` +
+               `<rect x="${f1(x - rw / 2)}" y="${f1(y - rh / 2)}" width="${rw}" height="${rh}" rx="2" fill="url(#b${horizPipe ? 'H' : 'V'})"/>` +
+               `<rect x="${f1(x - rw / 2)}" y="${f1(y - rh / 2)}" width="${rw}" height="${rh}" rx="2" fill="#000" opacity=".22"/>` + b;
+      }
+      function gaugeSvg(cx, cy, r, needle) {
+        let ticks = '';
+        for (let i = 0; i <= 20; i++) { const a = (-210 + i * 12) * Math.PI / 180, big = i % 2 === 0;
+          ticks += `<line x1="${f1(cx + Math.cos(a) * r * (big ? .64 : .72))}" y1="${f1(cy + Math.sin(a) * r * (big ? .64 : .72))}" x2="${f1(cx + Math.cos(a) * r * .84)}" y2="${f1(cy + Math.sin(a) * r * .84)}" stroke="#1d1408" stroke-width="${big ? 1.8 : 1}"/>`; }
+        const na = (-210 + needle * 240) * Math.PI / 180;
+        let bz = '';
+        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .39; bz += rivet(cx + Math.cos(a) * (r + 7), cy + Math.sin(a) * (r + 7), 2.4); }
+        return `<circle cx="${cx}" cy="${cy}" r="${r + 13}" fill="#0a0602"/><circle cx="${cx}" cy="${cy}" r="${r + 11}" fill="url(#bR)"/>${bz}` +
+          `<circle cx="${cx}" cy="${cy}" r="${r + 1.5}" fill="#0a0602"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="#d8cdb0"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#gaugeShade)"/>${ticks}` +
+          `<path d="M${f1(cx + Math.cos(-.35) * r * .84)} ${f1(cy + Math.sin(-.35) * r * .84)} A ${r * .84} ${r * .84} 0 0 1 ${f1(cx + Math.cos(.35) * r * .84)} ${f1(cy + Math.sin(.35) * r * .84)}" stroke="#a8412a" stroke-width="3.4" fill="none"/>` +
+          `<line x1="${f1(cx - Math.cos(na) * r * .16)}" y1="${f1(cy - Math.sin(na) * r * .16)}" x2="${f1(cx + Math.cos(na) * r * .8)}" y2="${f1(cy + Math.sin(na) * r * .8)}" stroke="#1a0d06" stroke-width="2.4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="4" fill="url(#bR)" stroke="#0a0602"/>` +
+          `<path d="M${f1(cx - r * .7)} ${f1(cy - r * .2)} A ${r * .74} ${r * .74} 0 0 1 ${f1(cx + r * .05)} ${f1(cy - r * .72)}" stroke="#fff" stroke-width="${f1(r * .16)}" opacity=".16" fill="none" stroke-linecap="round"/>`;
+      }
+      function wheelSvg(cx, cy, r) {
+        let sp = '';
+        for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3, x1 = f1(cx - Math.cos(a) * r), y1 = f1(cy - Math.sin(a) * r), x2 = f1(cx + Math.cos(a) * r), y2 = f1(cy + Math.sin(a) * r);
+          sp += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#0a0602" stroke-width="8" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#5e3a1a" stroke-width="4.6" stroke-linecap="round"/>`; }
+        return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#0a0602" stroke-width="12"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#7a2e1c" stroke-width="7.5"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#c46a48" stroke-width="2" opacity=".45" stroke-dasharray="${f1(r * 1.2)} ${f1(r * 5)}" transform="rotate(200 ${cx} ${cy})"/>${sp}<circle cx="${cx}" cy="${cy}" r="8" fill="url(#bR)" stroke="#0a0602" stroke-width="2"/>`;
+      }
+      // 圧力弁つきの噴出口
+      function nozzleSvg(n) {
+        return `<g transform="translate(${f1(n.x)} ${f1(n.y)}) rotate(${f1(n.ang * 180 / Math.PI)})">` +
+          `<path d="M-120 -20 L-48 -20 L-4 -9 L-4 9 L-48 20 L-120 20 Z" fill="#0a0602"/><path d="M-118 -17 L-48 -17 L-6 -7 L-6 7 L-48 17 L-118 17 Z" fill="url(#bH)"/>` +
+          `<rect x="-74" y="-27" width="18" height="54" rx="3" fill="url(#bV)" stroke="#0a0602" stroke-width="2.5"/>` + rivet(-65, -20, 2.6) + rivet(-65, 20, 2.6) +
+          `<rect x="-44" y="-23" width="12" height="46" rx="3" fill="url(#bV)" stroke="#0a0602" stroke-width="2.5"/>` +
+          `<path d="M-96 -17 L-96 -36 Q-96 -48 -82 -48 L-68 -48 Q-54 -48 -54 -36 L-54 -17 Z" fill="url(#bV)" stroke="#0a0602" stroke-width="2.5"/>` +
+          `<rect x="-78" y="-72" width="8" height="26" fill="url(#bV)" stroke="#0a0602" stroke-width="2"/><ellipse cx="-74" cy="-74" rx="23" ry="6" fill="#7a2e1c" stroke="#0a0602" stroke-width="2.5"/>` +
+          `<ellipse cx="-3" cy="0" rx="3.4" ry="8" fill="#050302"/></g>`;
+      }
+      // 回り続ける歯車（mat：'b'＝真鍮、'i'＝黒い鋳鉄）
+      function gearToothSvg(cx, cy, r, teeth, dur, rev, mat) {
+        const iron = mat === 'i', fillG = iron ? 'url(#sp-gI)' : 'url(#sp-gB)', web = iron ? '#2b2724' : '#5b4217', spk = iron ? '#3b3631' : '#7d5d25';
+        let spokes = '', bolts = '', holes = '';
+        const ns = iron ? 8 : 6;
+        for (let i = 0; i < ns; i++) { const a = i * 2 * Math.PI / ns, x1 = f1(cx + Math.cos(a) * r * .2), y1 = f1(cy + Math.sin(a) * r * .2), x2 = f1(cx + Math.cos(a) * r * .66), y2 = f1(cy + Math.sin(a) * r * .66);
+          spokes += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#070504" stroke-width="${f1(r * .1 + 5)}"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${spk}" stroke-width="${f1(r * .1)}"/>` +
+            `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-opacity=".1" stroke-width="${f1(r * .025)}" transform="translate(${f1(-r * .02)} ${f1(-r * .02)})"/>`; }
+        for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 + .2; bolts += `<circle cx="${f1(cx + Math.cos(a) * r * .74)}" cy="${f1(cy + Math.sin(a) * r * .74)}" r="${f1(r * .018 + 1.6)}" fill="${iron ? 'url(#sp-rvI)' : 'url(#sp-rv)'}"/>`; }
+        holes = `<circle cx="${cx}" cy="${cy}" r="${f1(r * .68)}" fill="#050403"/>`;
+        const gp = gearPath(teeth, r, r * .87);
+        return `<g style="transform-origin:${cx}px ${cy}px;animation:decoSpin ${dur}s linear infinite ${rev ? 'reverse' : 'normal'}">` +
+          `<path d="${gp}" transform="translate(${cx + 5} ${cy + 7})" fill="#000" opacity=".55"/>` +
+          `<path d="${gp}" transform="translate(${cx} ${cy})" fill="${fillG}" stroke="#070504" stroke-width="3" stroke-linejoin="round"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${f1(r * .8)}" fill="${web}" stroke="#070504" stroke-width="3"/>${holes}${spokes}` +
+          `<circle cx="${cx}" cy="${cy}" r="${f1(r * .8)}" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="${f1(r * .24)}" fill="${fillG}" stroke="#070504" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="${f1(r * .09)}" fill="#050403"/>${bolts}</g>`;
+      }
+      let sceneCache = null;
+      function sceneSvgs() {
+        if (sceneCache) return sceneCache;
+        const C = CENTER, RING = 322;
+        const svgDoc = (body, defs) => `<svg xmlns="http://www.w3.org/2000/svg" width="${SCENE_W}" height="${SCENE_H}" viewBox="0 0 ${SCENE_W} ${SCENE_H}"><defs>${metalDefs('')}${defs || ''}</defs>${body}</svg>`;
+        const img = (cls, svg) => `<img class="${cls}" alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}">`;
+
+        // ---- 壁（静止・画像化）：鋲打ちの鉄板、錆と煤、鉄骨の柱、床の格子、中央の台座 ----
+        let rv = '';
+        for (let x = 12; x < 160; x += 17) rv += rivet(x, 9, 2.4, true) + rivet(x, 111, 2.4, true);
+        for (let y = 26; y < 100; y += 17) rv += rivet(9, y, 2.4, true) + rivet(151, y, 2.4, true);
+        let girders = '';
+        [[380, 70], [1150, 70]].forEach(([x, w]) => {
+          girders += `<rect x="${x - 4}" y="0" width="${w + 8}" height="780" fill="#050403"/><rect x="${x}" y="0" width="${w}" height="780" fill="url(#iV)"/>` +
+            `<rect x="${x + w * .3}" y="0" width="${w * .4}" height="780" fill="#000" opacity=".35"/>`;
+          for (let y = 20; y < 780; y += 26) girders += rivet(x + 9, y, 3, true) + rivet(x + w - 9, y, 3, true);
+        });
+        let grate = '';
+        for (let x = -20; x < SCENE_W + 40; x += 26) grate += `<line x1="${x}" y1="790" x2="${x - 60}" y2="900" stroke="#000" stroke-width="7" opacity=".55"/>`;
+        let plinth = `<path d="M${C[0] - 330} 900 L${C[0] - 290} 770 L${C[0] + 290} 770 L${C[0] + 330} 900 Z" fill="#050403"/>` +
+          `<path d="M${C[0] - 322} 900 L${C[0] - 284} 778 L${C[0] + 284} 778 L${C[0] + 322} 900 Z" fill="url(#iH)"/>` +
+          `<rect x="${C[0] - 300}" y="760" width="600" height="26" fill="url(#bH)" stroke="#0a0602" stroke-width="3"/>`;
+        for (let x = C[0] - 280; x <= C[0] + 280; x += 28) plinth += rivet(x, 773, 3.4);
+        const wallDefs =
+          `<pattern id="plates" width="160" height="120" patternUnits="userSpaceOnUse"><rect width="160" height="120" fill="url(#plateG)"/><rect x="1.5" y="1.5" width="157" height="117" fill="none" stroke="#030202" stroke-width="3"/>` +
+          `<line x1="3" y1="3.5" x2="157" y2="3.5" stroke="#8a7a62" stroke-opacity=".22" stroke-width="1.4"/>${rv}</pattern>` +
+          `<linearGradient id="plateG" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#2f2924"/><stop offset=".5" stop-color="#221d19"/><stop offset="1" stop-color="#171412"/></linearGradient>` +
+          `<filter id="rust" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".006 .009" numOctaves="5" seed="11"/>` +
+          `<feColorMatrix type="matrix" values="0 0 0 0 .36  0 0 0 0 .17  0 0 0 0 .06  0 0 0 2.4 -1.05"/></filter>` +
+          `<filter id="soot" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".02 .004" numOctaves="4" seed="5"/>` +
+          `<feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 2.6 -1.1"/></filter>` +
+          `<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="2"/>` +
+          `<feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.5 -.55"/></filter>` +
+          `<radialGradient id="pool" cx="${C[0]}" cy="300" r="760" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffbb70" stop-opacity=".2"/><stop offset=".55" stop-color="#ff9a40" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>` +
+          `<radialGradient id="recess" cx="${C[0]}" cy="${C[1]}" r="${RING + 40}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000" stop-opacity=".92"/><stop offset=".9" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>` +
+          `<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd28e" stop-opacity=".22"/><stop offset="1" stop-color="#ffd28e" stop-opacity=".02"/></linearGradient><filter id="soft" x="-30%" y="-10%" width="160%" height="120%"><feGaussianBlur stdDeviation="38"/></filter>` +
+          `<linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1915"/><stop offset="1" stop-color="#060505"/></linearGradient>`;
+        const wall = svgDoc(
+          `<rect width="${SCENE_W}" height="${SCENE_H}" fill="url(#plates)"/>` +
+          `<rect width="${SCENE_W}" height="${SCENE_H}" filter="url(#rust)" opacity=".75"/><rect width="${SCENE_W}" height="${SCENE_H}" filter="url(#soot)" opacity=".7"/>` +
+          girders +
+          `<rect y="780" width="${SCENE_W}" height="${SCENE_H - 780}" fill="url(#floorG)"/>${grate}<rect x="0" y="776" width="${SCENE_W}" height="10" fill="url(#iH)"/>` +
+          `<rect width="${SCENE_W}" height="${SCENE_H}" filter="url(#grain)" opacity=".5"/>` +
+          `<circle cx="${C[0]}" cy="${C[1]}" r="${RING + 40}" fill="url(#recess)"/>${plinth}` +
+          `<rect width="${SCENE_W}" height="${SCENE_H}" fill="url(#pool)"/>` +
+          `<path d="M${C[0] - 150} -40 L${C[0] + 150} -40 L${C[0] + 440} 900 L${C[0] - 440} 900 Z" fill="url(#beam)" filter="url(#soft)"/>`, wallDefs);
+
+        // ---- 回り続ける歯車（インラインSVG）：中央の巨大な鋳鉄の歯車と、四隅の真鍮の歯車 ----
+        const gears = gearToothSvg(C[0], C[1], RING - 14, 30, 260, false, 'i') +
+          gearToothSvg(70, 880, 185, 20, 150, false) + gearToothSvg(326, 884, 98, 11, 81, true) + gearToothSvg(1530, 880, 185, 20, 150, true) + gearToothSvg(1274, 884, 98, 11, 81, false) +
+          gearToothSvg(1486, 180, 124, 16, 104, false) + gearToothSvg(1350, 84, 72, 9, 60, true) + gearToothSvg(110, 180, 116, 14, 98, true) + gearToothSvg(256, 92, 64, 8, 54, false);
+        const gearSvgEl = `<svg class="ov-gears" viewBox="0 0 ${SCENE_W} ${SCENE_H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${metalDefs('sp-')}</defs>${gears}</svg>`;
+
+        // ---- 前景（静止・画像化）：歯車を囲う鉄の輪、真鍮の管・フランジ・圧力計・バルブ・噴出口 ----
+        let ring = `<circle cx="${C[0]}" cy="${C[1]}" r="${RING}" fill="none" stroke="#050403" stroke-width="58"/>` +
+          `<circle cx="${C[0]}" cy="${C[1]}" r="${RING}" fill="none" stroke="#3a342e" stroke-width="50"/>` +
+          `<circle cx="${C[0]}" cy="${C[1]}" r="${RING + 18}" fill="none" stroke="#7d7468" stroke-opacity=".5" stroke-width="3"/>` +
+          `<circle cx="${C[0]}" cy="${C[1]}" r="${RING - 22}" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="5"/>` +
+          `<circle cx="${C[0]}" cy="${C[1]}" r="${RING + 2}" fill="none" stroke="url(#bV)" stroke-width="12"/>`;
+        for (let i = 0; i < 48; i++) { const a = i * Math.PI / 24; ring += rivet(C[0] + Math.cos(a) * (RING + 14), C[1] + Math.sin(a) * (RING + 14), 3.6, true) + rivet(C[0] + Math.cos(a) * (RING - 14), C[1] + Math.sin(a) * (RING - 14), 3.2, true); }
+        [-1, 1].forEach(sx => [-1, 1].forEach(sy => {         // 輪を壁に留める斜めの鉄の腕木
+          const a = Math.atan2(sy, sx), x1 = C[0] + Math.cos(a) * (RING + 20), y1 = C[1] + Math.sin(a) * (RING + 20), x2 = C[0] + Math.cos(a) * (RING + 120), y2 = C[1] + Math.sin(a) * (RING + 120);
+          ring += `<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="#050403" stroke-width="40" stroke-linecap="square"/><line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="#3a342e" stroke-width="32"/>` +
+            `<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="#7d7468" stroke-opacity=".35" stroke-width="3" transform="translate(-9 -9)"/>` +
+            rivet((x1 * 2 + x2) / 3, (y1 * 2 + y2) / 3, 4.4, true) + rivet((x1 + x2 * 2) / 3, (y1 + y2 * 2) / 3, 4.4, true) +
+            `<rect x="${f1(x2 - 26)}" y="${f1(y2 - 26)}" width="52" height="52" fill="#050403"/><rect x="${f1(x2 - 23)}" y="${f1(y2 - 23)}" width="46" height="46" fill="url(#iH)"/>` +
+            rivet(x2 - 13, y2 - 13, 4, true) + rivet(x2 + 13, y2 - 13, 4, true) + rivet(x2 - 13, y2 + 13, 4, true) + rivet(x2 + 13, y2 + 13, 4, true);
+        }));
+        let pipes = '', parts = '';
+        pipes += pipeSvg([[-30, 50], [1630, 50]], 46) + pipeSvg([[-30, 110], [1630, 110]], 26);
+        pipes += pipeSvg([[70, 50], [70, 770]], 56) + pipeSvg([[1530, 50], [1530, 770]], 56);
+        for (let x = 150; x < 1560; x += 230) parts += flangeSvg(x, 50, true, 46) + flangeSvg(x + 90, 110, true, 26);
+        for (let y = 170; y < 740; y += 150) parts += flangeSvg(70, y, false, 56) + flangeSvg(1530, y, false, 56);
+        NOZZLES.forEach((n, i) => {
+          if (n.side) {
+            const rx = n.side < 0 ? 70 : 1530, dir = n.by < 450 ? 1 : -1, gx = n.side < 0 ? 196 : 1404, wx = n.side < 0 ? 262 : 1338;
+            pipes += pipeSvg([[rx, n.by], [n.bx, n.by]], 32);
+            pipes += pipeSvg([[gx, n.by], [gx, n.by + dir * 54]], 14) + pipeSvg([[wx, n.by], [wx, n.by - dir * 40]], 12);
+            parts += flangeSvg(rx - n.side * 50, n.by, true, 32) + flangeSvg(n.side < 0 ? 150 : 1450, n.by, true, 32);
+            parts += gaugeSvg(gx, n.by + dir * 86, 30, .4 + (i % 3) * .18) + wheelSvg(wx, n.by - dir * 62, 24);
+          } else {
+            const gx = n.bx < 800 ? n.bx - 78 : n.bx + 78, wx = n.bx < 800 ? n.bx + 68 : n.bx - 68;
+            pipes += pipeSvg([[n.bx, 110], [n.bx, n.by]], 32);
+            pipes += pipeSvg([[n.bx, 140], [gx, 140]], 12) + pipeSvg([[n.bx, 124], [wx, 124]], 12);
+            parts += flangeSvg(n.bx, 150, false, 32) + gaugeSvg(gx, 140, 26, .45 + (i % 3) * .2) + wheelSvg(wx, 124, 20);
+          }
+          parts += `<circle cx="${f1(n.bx)}" cy="${f1(n.by)}" r="25" fill="#0a0602"/><circle cx="${f1(n.bx)}" cy="${f1(n.by)}" r="22" fill="url(#bR)"/>`;
+          parts += nozzleSvg(n);
+        });
+        const fgDefs = `<radialGradient id="gaugeShade" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#3a2a10" stop-opacity=".55"/></radialGradient>` +
+          `<filter id="weather" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".035 .05" numOctaves="3" seed="7" result="n1"/>` +
+          `<feColorMatrix in="n1" type="matrix" values="0 0 0 0 .1  0 0 0 0 .07  0 0 0 0 .04  0 0 0 2.0 -1.0" result="verd"/><feComposite in="verd" in2="SourceAlpha" operator="in" result="verdIn"/>` +
+          `<feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="3" result="n2"/><feColorMatrix in="n2" type="matrix" values="0 0 0 0 .04  0 0 0 0 .025  0 0 0 0 .01  0 0 0 1.8 -.7" result="grime"/>` +
+          `<feComposite in="grime" in2="SourceAlpha" operator="in" result="grimeIn"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="verdIn"/><feMergeNode in="grimeIn"/></feMerge></filter>`;
+        const fg = svgDoc(`<g filter="url(#weather)">${ring}${pipes}</g>${parts}`, fgDefs);
+        // 風化フィルタは重いので、画像として一度だけ描画させる（毎フレーム再描画されないようにする）
+
+        // ---- 照明（静止）：上からの暖かい光・四隅の暗がり ----
+        const light = `<svg class="ov-light" viewBox="0 0 ${SCENE_W} ${SCENE_H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>` +
+          `<radialGradient id="sp-vig" cx="${C[0]}" cy="${C[1]}" r="980" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></radialGradient>` +
+          `<radialGradient id="sp-fur" cx="${C[0]}" cy="900" r="520" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff7a2a" stop-opacity=".2"/><stop offset="1" stop-color="#ff7a2a" stop-opacity="0"/></radialGradient></defs>` +
+          `<rect width="${SCENE_W}" height="${SCENE_H}" fill="url(#sp-fur)"/><rect width="${SCENE_W}" height="${SCENE_H}" fill="url(#sp-vig)"/></svg>`;
+
+        sceneCache = { bg: img('ov-wall', wall) + gearSvgEl, fg: img('ov-pipes', fg) + light };
+        return sceneCache;
+      }
+
+      // ---- 蒸気（canvas） ----
+      function makeSprite(seed) {
+        const s = 160, c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d');
+        let sd = seed * 9301 + 49297; const rn = () => { sd = (sd * 9301 + 49297) % 233280; return sd / 233280; };
+        for (let i = 0; i < 16; i++) {
+          const x = s / 2 + (rn() - .5) * s * .46, y = s / 2 + (rn() - .5) * s * .46, r = s * (.13 + rn() * .2);
+          const gr = g.createRadialGradient(x, y, 0, x, y, r);
+          gr.addColorStop(0, 'rgba(250,246,238,.9)'); gr.addColorStop(.55, 'rgba(238,232,222,.38)'); gr.addColorStop(1, 'rgba(232,226,216,0)');
+          g.fillStyle = gr; g.fillRect(0, 0, s, s);
+        }
+        g.globalCompositeOperation = 'destination-in';
+        const m = g.createRadialGradient(s / 2, s / 2, s * .12, s / 2, s / 2, s / 2);
+        m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = m; g.fillRect(0, 0, s, s);
+        return c;
+      }
+      let steamRaf = 0, steamRO = null;
+      function stopSteam() { if (steamRaf) cancelAnimationFrame(steamRaf); steamRaf = 0; if (steamRO) { steamRO.disconnect(); steamRO = null; } }
+      function startSteam(box, back, front) {
+        stopSteam();
+        const dpr = .5;   // 蒸気はやわらかいので半分の解像度で描き、負荷を抑える
+        let W = 0, H = 0, u = 1, sc = 1, ox = 0, oy = 0;
+        const bg = back.getContext('2d'), fg = front.getContext('2d');
+        const resize = () => {
+          W = box.clientWidth; H = box.clientHeight; u = H / 900;
+          [back, front].forEach(c => { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); });
+          bg.setTransform(dpr, 0, 0, dpr, 0, 0); fg.setTransform(dpr, 0, 0, dpr, 0, 0);
+          sc = Math.max(W / SCENE_W, H / SCENE_H); ox = (W - SCENE_W * sc) / 2; oy = (H - SCENE_H * sc) / 2;
+        };
+        resize();
+        if (window.ResizeObserver) { steamRO = new ResizeObserver(resize); steamRO.observe(box); }
+        const map = (x, y) => [ox + x * sc, oy + y * sc];
+        const sprites = [makeSprite(1), makeSprite(2), makeSprite(3), makeSprite(4)];
+        const parts = [], rnd = Math.random;
+        let last = performance.now(), t = 0;
+        const src = NOZZLES.map((n, i) => ({ n, acc: 0, ph: i * 1.3 }));
+        let swirlAcc = 0, mistAcc = 0, leakAcc = 0, impact = false;
+        const leaks = [[70, 420], [1530, 560], [330, 262], [1270, 650]];
+        const spawn = (o) => { if (parts.length < 1200) parts.push(Object.assign({ age: 0, sq: 1, rot: rnd() * 6.28, vr: (rnd() - .5) * 1.4, spr: (rnd() * 4) | 0, seed: rnd() * 100 }, o)); };
+        function emit(dt) {
+          const burst = t < 1.4 ? 2.2 : 1;
+          if (!impact && t > .73) {                             // プレートの着地：足もとから重い蒸気が横へ噴き出す
+            impact = true; const fy = oy + 770 * sc;
+            for (let j = 0; j < 46; j++) { const s = j % 2 ? 1 : -1, sp = (380 + rnd() * 620) * u;
+              spawn({ kind: 'puff', layer: rnd() < .5 ? 1 : 0, sq: .5, x: W / 2 + s * rnd() * 120 * u, y: fy - rnd() * 30 * u, vx: s * sp, vy: -(20 + rnd() * 90) * u, r: (40 + rnd() * 40) * u, gr: (70 + rnd() * 50) * u, life: 2.2 + rnd() * 1.6, a: .3 + rnd() * .15, vr: 0, rot: 0 }); }
+          }
+          src.forEach(sr => {
+            const press = .62 + .38 * Math.pow(Math.sin(t * 1.15 + sr.ph), 2);       // 圧力の脈動
+            sr.acc += dt * 92 * press * burst;
+            const k = Math.floor(sr.acc); sr.acc -= k;
+            const [px, py] = map(sr.n.x, sr.n.y);
+            for (let j = 0; j < k; j++) {                                              // フレーム内で時間をずらして出し、噴流を途切れさせない
+              const lag = dt * (k - j - .5) / k, a = sr.n.ang + (rnd() - .5) * .13, sp = (1300 + rnd() * 520) * u;
+              spawn({ kind: 'jet', layer: 0, age: lag, x: px + Math.cos(a) * (6 * u + sp * lag), y: py + Math.sin(a) * (6 * u + sp * lag), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+                r: (11 + rnd() * 6) * u, gr: (40 + rnd() * 34) * u, life: .9 + rnd() * .7, a: .5 + rnd() * .22 });
+            }
+          });
+          swirlAcc += dt * 26;                                  // 中央の渦（濃い水蒸気）
+          while (swirlAcc >= 1) {
+            swirlAcc -= 1; const ang = rnd() * 6.28, d = (130 + rnd() * 250) * u, cx = W / 2, cy = oy + CENTER[1] * sc;
+            const front_ = rnd() < .4;
+            spawn({ kind: 'swirl', layer: front_ ? 1 : 0, x: cx + Math.cos(ang) * d, y: cy + Math.sin(ang) * d, vx: -Math.sin(ang) * 150 * u, vy: Math.cos(ang) * 150 * u, r: (40 + rnd() * 30) * u, gr: (24 + rnd() * 18) * u, life: 3.4 + rnd() * 2.4, a: front_ ? .12 : .26 });
+          }
+          mistAcc += dt * 6;                                    // 床に広がる薄い霧
+          while (mistAcc >= 1) {
+            mistAcc -= 1;
+            spawn({ kind: 'mist', layer: 1, sq: .34, x: rnd() * W, y: H * (.88 + rnd() * .1), vx: (rnd() - .5) * 44 * u, vy: -(1 + rnd() * 4) * u, r: (150 + rnd() * 130) * u, gr: (20 + rnd() * 16) * u, life: 8 + rnd() * 4, a: .09 + rnd() * .05, vr: 0, rot: 0 });
+          }
+          leakAcc += dt * 8;                                    // 継ぎ目から漏れる細い蒸気
+          while (leakAcc >= 1) {
+            leakAcc -= 1; const l = leaks[(rnd() * leaks.length) | 0], [px, py] = map(l[0], l[1]);
+            spawn({ kind: 'leak', layer: 0, x: px, y: py, vx: (rnd() - .5) * 26 * u, vy: -(40 + rnd() * 50) * u, r: (8 + rnd() * 6) * u, gr: (22 + rnd() * 14) * u, life: 1.8 + rnd() * 1.2, a: .28 });
+          }
+        }
+        function step(dt) {
+          const cx = W / 2, cy = oy + CENTER[1] * sc, R = 560 * u;
+          for (let i = parts.length - 1; i >= 0; i--) {
+            const p = parts[i]; p.age += dt;
+            if (p.age >= p.life) { parts.splice(i, 1); continue; }
+            const k = p.kind === 'jet' ? 1.75 : p.kind === 'swirl' ? .45 : p.kind === 'mist' ? .15 : p.kind === 'puff' ? 2.2 : .8;
+            const dr = Math.exp(-k * dt); p.vx *= dr; p.vy *= dr;
+            let ax = Math.sin(p.y * .011 + t * 1.6 + p.seed) * Math.cos(p.x * .008 - t * 1.1 + p.seed * 1.7) * 130 * u;
+            let ay = Math.cos(p.x * .01 + t * 1.2 + p.seed * .7) * Math.sin(p.y * .009 - t * .8) * 130 * u;
+            if (p.kind !== 'mist' && p.kind !== 'puff') {
+              const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) || 1;
+              if (d < R) { const fo = 1 - d / R, S = (p.kind === 'swirl' ? 760 : 560) * u; ax += (-dy / d) * S * fo - (dx / d) * 120 * u * fo; ay += (dx / d) * S * fo - (dy / d) * 120 * u * fo; }
+              if (p.kind !== 'jet') ay -= 26 * u;
+            }
+            p.vx += ax * dt; p.vy += ay * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+          }
+        }
+        function draw() {
+          bg.clearRect(0, 0, W, H); fg.clearRect(0, 0, W, H);
+          for (const p of parts) {
+            const q = p.age / p.life, env = q < .12 ? q / .12 : Math.pow(1 - (q - .12) / .88, 1.3);
+            const r = p.r + p.gr * p.age, g = p.layer ? fg : bg;
+            g.globalAlpha = Math.max(0, Math.min(1, p.a * env));
+            g.save(); g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot); g.drawImage(sprites[p.spr], -r, -r * p.sq, r * 2, r * 2 * p.sq); g.restore();
+          }
+          bg.globalAlpha = 1; fg.globalAlpha = 1;
+        }
+        function frame(now) {
+          const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+          emit(dt); step(dt); draw(); steamRaf = requestAnimationFrame(frame);
+        }
+        steamRaf = requestAnimationFrame(frame);
+      }
+      // ---- 優勝演出 ----
+      function removeOverlay() { stopSteam(); overlay.classList.remove('on'); overlay.innerHTML = ''; champSeq = null; }
+      function showChamps(cur) {
+        stopSteam(); overlay.innerHTML = '';
+        const sc = sceneSvgs();
+        const scene = document.createElement('div'); scene.className = 'ov-scene';
+        scene.innerHTML = sc.bg + sc.fg + '<canvas class="sm-back"></canvas>';
+        overlay.appendChild(scene);
+        const names = cur.players.filter(p => cur.champs.includes(p.id));
+        const W = root.clientWidth || 1, H = root.clientHeight || 1;
+        names.forEach(p => {
+          const c = document.createElement('div'); c.className = 'champ';
+          c.style.setProperty('--len', String(Math.max(1, p.name.length)));
+          const v = views.get(p.id), r = v ? v.col.querySelector('.nameplate').getBoundingClientRect() : null;
+          if (r && r.width > 0) {   // 通常のプレートより一回り（1.2倍）だけ大きく
+            c.style.setProperty('--uw', (r.width * 1.2 / W * 100).toFixed(2) + 'cqw');
+            c.style.setProperty('--ph', (r.height * 1.2 / H * 100).toFixed(2) + 'cqh');
+          } else { c.style.setProperty('--uw', '24cqh'); c.style.setProperty('--ph', '52cqh'); }
+          c.innerHTML = `<div class="label">優　勝</div><div class="nameplate"><span class="nm"></span></div>`;
+          c.querySelector('.nm').textContent = p.name;
+          overlay.appendChild(c);
+        });
+        const front = document.createElement('canvas'); front.className = 'sm-front'; overlay.appendChild(front);
+        overlay.classList.add('on'); champSeq = cur.seq; ovDismissed = null;
+        startSteam(overlay, scene.querySelector('.sm-back'), front);
+      }
+      overlay.addEventListener('click', () => { ovDismissed = champSeq; removeOverlay(); });
+
+      function cancelReveal() {
+        clearTimer(revealTimer); revealTimer = null; revealActive = false;
+        removeOverlay();
+        views.forEach(v => { if (v.pending) { clearTimer(v.pending); v.pending = null; } stopReveal(v); });
+      }
+      function reset() {
+        timers.forEach(t => clearTimeout(t)); timers.clear();
+        views.clear(); row.innerHTML = ''; removeOverlay();
+        prev = null; revealActive = false; revealTimer = null; ovDismissed = null;
+      }
+
+      // ---- メイン：render()のたびに呼ばれる ----
+      function update() {
+        makeBasalt();
+        const cur = snapshot();
+        const baseline = !prev || prev.rule !== cur.rule;
+        if (baseline && prev) { views.forEach(v => clearTimer(v.pending)); views.clear(); row.innerHTML = ''; }
+        if (baseline) cancelReveal();
+        const setEnd = !baseline && cur.rule === 'timerace' && cur.seq > prev.seq;
+        const undone = !baseline && cur.seq < prev.seq;
+        if (undone) cancelReveal();
+
+        syncColumns(cur);
+        if (titleEl.textContent !== cur.title) titleEl.textContent = cur.title;
+        const subTxt = cur.cap > 0 ? `勝ち抜け　${cur.wonCount} / ${cur.cap} 名${cur.capEnded ? '　―　締切' : ''}` : '';
+        if (subEl.textContent !== subTxt) subEl.textContent = subTxt;
+
+        if (setEnd) {
+          clearTimer(revealTimer); removeOverlay();
+          revealActive = true;
+          if (!cur.last) revealTimer = later(() => { revealActive = false; revealTimer = null; applyScoresVisibility(cur.rule); }, REVEAL_MS);
+          else later(() => { if (state.setEndSeq === cur.seq && !ovDismissed) { const c2 = snapshot(); if (c2.champs.length) showChamps(c2); } }, CHAMP_DELAY);
+        }
+        if (overlay.classList.contains('on') && (cur.rule !== 'timerace' || cur.seq !== champSeq)) removeOverlay();
+
+        const tr = cur.rule === 'timerace';
+        const visible = !tr || cur.last || revealActive;      // 得点を見せてよい状態
+        const prevMap = prev && !baseline ? new Map(prev.players.map(p => [p.id, p])) : null;
+        root.dataset.rule = cur.rule;
+
+        cur.players.forEach((p, idx) => {
+          const v = views.get(p.id);
+          const pp = prevMap ? prevMap.get(p.id) : null;
+          const animate = !!pp;
+          const len = Math.max(1, p.name.length);
+          if (v.nm.textContent !== p.name) { v.nm.textContent = p.name; }
+          v.col.style.setProperty('--len', String(len));
+
+          // 歯車の数字
+          if (v.big === null || !animate) { setNumStatic(v, p.big); }
+          else if (p.big !== v.big && !v.revealing) {
+            if (!tr) spin(v, p.big > v.big ? 1 : -1, p.big);
+            else setNumStatic(v, p.big);
+          }
+          v.big = p.big;
+          if (v.missKey !== p.sub) {
+            v.missKey = p.sub;
+            if (p.sub) {
+              const [g, m] = p.sub.split('/').map(Number);
+              const mark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4L20 20M20 4L4 20"/></svg>';
+              v.miss.innerHTML = mark.repeat(g);
+              v.miss.style.setProperty('--m', String(Math.max(2, m)));
+              v.miss.classList.add('on');
+            }
+            else { v.miss.innerHTML = ''; v.miss.classList.remove('on'); }
+          }
+          if (setEnd) revealGear(v, p.big, Math.min(idx * 170, 1200));
+          else if (!v.revealing) v.col.classList.toggle('sc-off', !visible);
+
+          v.col.classList.toggle('won', p.won);
+          v.col.classList.toggle('reach', p.reach);
+          v.col.classList.toggle('fail', p.fail);
+          v.col.classList.toggle('champ', cur.champs.includes(p.id));
+          setBadge(v, p, animate);
+          updateShutter(v, p, cur, baseline || !pp, setEnd);
+        });
+        prev = cur;
+      }
+      function applyScoresVisibility(rule) {
+        if (!prev) return;
+        const visible = rule !== 'timerace' || prev.last || revealActive;
+        views.forEach(v => { if (!v.revealing) v.col.classList.toggle('sc-off', !visible); });
+      }
+      $('stExitBtn').onclick = () => setDisplayMode(false);
+      // ---- 全画面：Escで入り、もう一度Escを押すまで維持する ----
+      // Escは「離した瞬間」に全画面へ入る（押した瞬間に入ると、同じキー操作がそのまま解除として処理されてしまうため）。
+      // 入った後はキーボードロックでEscをページ側に渡し、次にEscを押したときだけ解除する。
+      let escArmed = false;
+      const roomVisible = () => { const ro = document.getElementById('roomOverlay'); return !!ro && ro.style.display !== 'none' && getComputedStyle(ro).display !== 'none'; };
+      const lockEsc = () => { try { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {}); } catch (err) {} };
+      const unlockEsc = () => { try { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch (err) {} };
+      function enterFs() {
+        const el = document.documentElement; if (!el.requestFullscreen) return;
+        try { const r = el.requestFullscreen({ navigationUI: 'hide' }); if (r && r.then) r.then(lockEsc, () => {}); } catch (err) {}
+      }
+      function exitFs() {
+        unlockEsc();
+        try { if (document.fullscreenElement && document.exitFullscreen) { const r = document.exitFullscreen(); if (r && r.catch) r.catch(() => {}); } } catch (err) {}
+      }
+      const toggleFs = () => { if (document.fullscreenElement) exitFs(); else enterFs(); };
+      document.addEventListener('keydown', (e) => {
+        if (!document.body.classList.contains('display-mode') || roomVisible()) return;
+        if (e.key === 'Escape') {
+          e.preventDefault(); if (e.repeat) return;
+          if (document.fullscreenElement) { escArmed = false; exitFs(); } else escArmed = true;
+        } else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+          e.preventDefault(); toggleFs();
+        }
+      });
+      document.addEventListener('keyup', (e) => {
+        if (e.key !== 'Escape') return;
+        const armed = escArmed; escArmed = false;
+        if (!armed || document.fullscreenElement || !document.body.classList.contains('display-mode') || roomVisible()) return;
+        enterFs();
+      });
+      document.addEventListener('fullscreenchange', () => {
+        root.classList.toggle('fs', !!document.fullscreenElement);
+        if (document.fullscreenElement) lockEsc(); else unlockEsc();
+      });
+      root.addEventListener('dblclick', () => { if (!overlay.classList.contains('on')) toggleFs(); });
+      return { update, reset };
+    })();
+
+    // 表示モード切替
+    function setDisplayMode(on) {
+      document.body.classList.toggle('display-mode', on);
+      if (Stage) { Stage.reset(); if (on) Stage.update(); }
+      const url = new URL(location.href);
+      if (on) url.searchParams.set('mode', 'display');
+      else url.searchParams.delete('mode');
+      history.replaceState(null, '', url);
+    }
+    document.getElementById('displayModeBtn').onclick = () => setDisplayMode(true);
+    document.getElementById('exitDisplayBtn').onclick = () => setDisplayMode(false);
+
+    // ルーム同期（PeerJS）
+    // 起動時は何にも接続しない。ルームID(4桁)を入力して初めて接続する。
+    // 先にそのIDを取れた端末が「ホスト」、IDが使用済みなら「参加者」になる。
+    const urlParams = new URLSearchParams(location.search);
+    const ROOM_KEY = 'quiz_time_race_last_room';
+    const MAX_RETRY = 3;
+    const overlay = document.getElementById('roomOverlay');
+    const overlayInput = document.getElementById('overlayRoomInput');
+    const overlayMsg = document.getElementById('overlayMsg');
+    const overlayCloseBtn = document.getElementById('overlayCloseBtn');
+    const statusEl = document.getElementById('syncStatus');
+    const roomLabel = document.getElementById('roomLabel');
+    let currentRoom = null;
+    let connectToken = 0;   // 古い接続処理の後始末を無効にするための番号
+    let retryTimer = null;
+    let attemptCount = 0;
+    let transport = null;   // 'p2p'（PeerJS） | 'relay'（HTTPS中継）
+    let relay = null;
+
+    function setStatus(text) { statusEl.textContent = text; }
+    function setOverlayMsg(text, isError) {
+      overlayMsg.textContent = text;
+      overlayMsg.style.color = isError ? 'var(--err-text)' : '';
+    }
+    function showOverlay(canClose) {
+      overlayCloseBtn.style.display = canClose ? '' : 'none';
+      overlay.style.display = 'flex';
+      overlayInput.focus();
+      overlayInput.select();
+    }
+    function hideOverlay() { overlay.style.display = 'none'; }
+
+    function applyRemoteState(s) {
+      if (!s || typeof s !== 'object') return;
+      const keepHistory = Array.isArray(s.history) ? s.history : (state.history || []);
+      state = { ...defaultState(), ...s, history: keepHistory };
+      saveState(false);
+    }
+
+    function broadcastState() {
+      if (transport === 'relay') { scheduleRelayPublish(); return; }
+      const payload = { type: 'STATE', state };
+      connections.forEach(c => { if (c.open) c.send(payload); });
+      if (hostConn && hostConn.open) hostConn.send(payload);
+    }
+
+    function teardown() {
+      clearTimeout(retryTimer);
+      connectToken++;
+      if (relay) {
+        clearTimeout(relay.pubTimer);
+        try { relay.es.close(); } catch (e) {}
+        relay = null;
+      }
+      transport = null;
+      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+      connections = [];
+      hostConn = null;
+      isHost = false;
+    }
+
+    function connectRoom(room) {
+      teardown();
+      if (typeof Peer === 'undefined') { startRelay(room); return; }  // PeerJSを読み込めない環境
+      transport = 'p2p';
+      const token = connectToken;
+      const alive = () => token === connectToken;
+      currentRoom = room;
+      roomLabel.textContent = room;
+      setStatus('接続中...');
+      const hostId = 'quiz-room-' + room;
+
+      function onConnected(text) {
+        attemptCount = 0;
+        setStatus(text);
+        hideOverlay();
+        try { localStorage.setItem(ROOM_KEY, room); } catch (e) {}
+      }
+
+      function retry() {
+        if (!alive()) return;
+        attemptCount += 1;
+        teardown();
+        if (attemptCount >= MAX_RETRY) {
+          startRelay(room);   // P2Pがだめなら中継モードに自動で切り替える
+          return;
+        }
+        setStatus(`再接続中... (${attemptCount}/${MAX_RETRY - 1})`);
+        retryTimer = setTimeout(() => connectRoom(room), 1500 + Math.random() * 1000);
+      }
+
+      function updateHostStatus() {
+        if (alive() && isHost) setStatus(`🟢 ホスト (${room}) ・接続 ${connections.length}台`);
+      }
+
+      function startAsClient() {
+        const cp = new Peer();
+        peer = cp;
+        let opened = false;
+        const timeout = setTimeout(() => { if (alive() && !opened) retry(); }, 8000);
+        cp.on('open', () => {
+          if (!alive()) return;
+          const c = cp.connect(hostId, { reliable: true });
+          hostConn = c;
+          c.on('open', () => {
+            if (!alive()) return;
+            opened = true;
+            clearTimeout(timeout);
+            onConnected(`🟢 同期中 (${room})`);
+            c.send({ type: 'REQUEST_STATE' });
+          });
+          c.on('data', msg => {
+            if (msg && msg.type === 'STATE') applyRemoteState(msg.state);
+          });
+          c.on('close', () => {
+            if (!alive()) return;
+            setStatus('切断されました。再接続中...');
+            retry();
+          });
+          c.on('error', () => { if (alive() && !opened) retry(); });
+        });
+        cp.on('error', () => { if (alive()) { clearTimeout(timeout); retry(); } });
+      }
+
+      // まずホストとしてIDの取得を試みる
+      let p;
+      try { p = new Peer(hostId); } catch (e) { startRelay(room); return; }
+      peer = p;
+
+      p.on('open', () => {
+        if (!alive()) return;
+        isHost = true;
+        onConnected('');
+        updateHostStatus();
+      });
+
+      p.on('connection', conn => {
+        if (!alive()) return;
+        conn.on('open', () => {
+          if (!alive()) return;
+          connections.push(conn);
+          conn.send({ type: 'STATE', state });
+          updateHostStatus();
+        });
+        conn.on('data', msg => {
+          if (!msg) return;
+          if (msg.type === 'REQUEST_STATE') {
+            conn.send({ type: 'STATE', state });
+          } else if (msg.type === 'STATE') {
+            applyRemoteState(msg.state);
+            connections.forEach(other => {
+              if (other !== conn && other.open) other.send({ type: 'STATE', state });
+            });
+          }
+        });
+        const drop = () => {
+          connections = connections.filter(c => c !== conn);
+          updateHostStatus();
+        };
+        conn.on('close', drop);
+        conn.on('error', drop);
+      });
+
+      p.on('disconnected', () => {
+        // ホストが中継サーバーから切れた場合は同じIDで再接続する
+        if (alive() && isHost && !p.destroyed) { try { p.reconnect(); } catch (e) {} }
+      });
+
+      p.on('error', err => {
+        if (!alive()) return;
+        if (isHost) { setStatus('⚠ 通信エラー: ' + err.type); return; }
+        if (err.type === 'unavailable-id') startAsClient();  // IDが使用中 = 相手がホスト
+        else retry();
+      });
+    }
+
+    // ---- 中継モード（ntfy.sh 経由。HTTPSだけで通信するので学校のネットワークでも通りやすい）----
+    // 全端末が対等で、操作した端末の最新状態を他の端末へ送る（後から操作した方が優先）。
+    const RELAY_BASE = window.QUIZ_RELAY_BASE || 'https://ntfy.sh/';
+    const myId = Math.random().toString(36).slice(2, 10);
+
+    function relayPost(msg) {
+      if (!relay) return;
+      fetch(RELAY_BASE + relay.topic, { method: 'POST', body: JSON.stringify(msg) }).catch(() => {});
+    }
+    function relaySendState() {
+      if (!relay) return;
+      const { history, ...rest } = state;   // undo履歴は送らない（サイズ節約）
+      relayPost({ t: 'STATE', from: myId, state: rest });
+    }
+    function scheduleRelayPublish() {
+      if (!relay || relay.pubTimer) return;
+      relay.pubTimer = setTimeout(() => {
+        if (relay) { relay.pubTimer = null; relaySendState(); }
+      }, 250);   // 連続操作は1回にまとめて送る
+    }
+    function onRelayMessage(raw) {
+      let d, msg;
+      try { d = JSON.parse(raw); } catch (e) { return; }
+      if (!d || (d.event && d.event !== 'message')) return;
+      try { msg = JSON.parse(d.message); } catch (e) { return; }
+      if (!msg || msg.from === myId) return;
+      if (msg.t === 'STATE') {
+        applyRemoteState(msg.state);
+      } else if (msg.t === 'REQ') {
+        const tk = connectToken;
+        setTimeout(() => { if (tk === connectToken) relaySendState(); }, Math.random() * 400);
+      }
+    }
+    function relayFail() {
+      teardown();
+      setStatus('🔴 接続できません');
+      setOverlayMsg('中継サーバーにも接続できませんでした。学校などのネットワークで通信が制限されている可能性があります。スマホのテザリングなどでお試しください。', true);
+      showOverlay(false);
+    }
+    function startRelay(room) {
+      teardown();
+      const token = connectToken;
+      const alive = () => token === connectToken;
+      transport = 'relay';
+      currentRoom = room;
+      roomLabel.textContent = room;
+      setStatus('中継モードで接続中...');
+      setOverlayMsg('中継モードで接続中...');
+      const topic = 'quizrace-v1-' + room;
+      let es;
+      try { es = new EventSource(RELAY_BASE + topic + '/sse'); }
+      catch (e) { relayFail(); return; }
+      relay = { es, topic, pubTimer: null };
+      let opened = false;
+      const watchdog = setTimeout(() => { if (alive() && !opened) relayFail(); }, 10000);
+      es.onopen = () => {
+        if (!alive()) return;
+        opened = true;
+        clearTimeout(watchdog);
+        setStatus(`🟢 中継モード (${room})`);
+        hideOverlay();
+        try { localStorage.setItem(ROOM_KEY, room); } catch (e) {}
+        relayPost({ t: 'REQ', from: myId });   // 既に入っている端末に最新状態を要求
+      };
+      es.onmessage = ev => { if (alive()) onRelayMessage(ev.data); };
+      es.onerror = () => {
+        if (!alive()) return;
+        if (es.readyState === 2) { clearTimeout(watchdog); relayFail(); }
+        else if (opened) setStatus('中継モード: 再接続中...');
+      };
+    }
+
+    function submitRoom(forceRelay) {
+      const v = overlayInput.value.trim();
+      if (!/^\d{4}$/.test(v)) {
+        setOverlayMsg('4桁の数字を入力してください', true);
+        return;
+      }
+      attemptCount = 0;
+      setOverlayMsg('接続中...');
+      if (forceRelay === true) startRelay(v); else connectRoom(v);
+    }
+
+    overlayInput.addEventListener('input', () => {
+      overlayInput.value = overlayInput.value.replace(/[^0-9]/g, '').slice(0, 4);
+    });
+    overlayInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitRoom(); });
+    document.getElementById('overlayConnectBtn').onclick = () => submitRoom();
+    document.getElementById('overlayRelayBtn').onclick = () => submitRoom(true);
+    document.getElementById('overlayLocalBtn').onclick = () => {
+      teardown();
+      currentRoom = null;
+      roomLabel.textContent = '----';
+      setStatus('未接続（ローカル保存中）');
+      setOverlayMsg('');
+      hideOverlay();
+    };
+    overlayCloseBtn.onclick = hideOverlay;
+    // ルーム入力画面に戻る（画面上部のボタンと、設定画面のボタンの両方から）
+    ['changeRoomBtn', 'roomBtn'].forEach(id => {
+      document.getElementById(id).onclick = () => {
+        overlayInput.value = currentRoom || overlayInput.value;
+        setOverlayMsg('');
+        showOverlay(true);
+      };
+    });
+    // ページを閉じる／再読み込みするときにルームIDを解放する
+    window.addEventListener('pagehide', () => {
+      if (relay) { try { relay.es.close(); } catch (e) {} }
+      if (peer) { try { peer.destroy(); } catch (e) {} }
+    });
+
+    if (urlParams.get('mode') === 'display') {
+      document.body.classList.add('display-mode');
+    }
+    let lastRoom = '';
+    try { lastRoom = localStorage.getItem(ROOM_KEY) || ''; } catch (e) {}
+    overlayInput.value = urlParams.get('room') || lastRoom;
+    render();
+    showOverlay(false);
+  </script>
+</body>
+</html>
