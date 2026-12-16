@@ -697,7 +697,7 @@
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
       <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-16 (24)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-16 (25)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
@@ -1910,7 +1910,7 @@
         return Object.assign(n, { ang, bx: n.x - Math.cos(ang) * 118, by: n.y - Math.sin(ang) * 118 });
       });
       const PR = (() => {
-        const MAT = { NONE: 0, BRASS: 1, BRONZE: 2, GRANITE: 3, STEEL: 4, ENAMEL: 5, BLACK: 6, IRON: 7, SLATE: 8 };
+        const MAT = { NONE: 0, BRASS: 1, BRONZE: 2, GRANITE: 3, STEEL: 4, ENAMEL: 5, BLACK: 6, IRON: 7, SLATE: 8, COPPER: 9 };
         const hash = (x, y, s) => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041)) | 0;
           h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
         const vn = (x, y, s) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
@@ -1944,13 +1944,16 @@
         // 歯車：歯・リム・スポーク・肉抜き窓・ハブ・ボルト。g = { x, y, R, teeth, spokes, z, th, o }
         function gear(b, g) {
           const { x: cx, y: cy, R, teeth, spokes, z, th, o } = g;
-          const Ro = R, Rr = R * (1 - Math.min(.11, 2.6 / teeth * 1.05)), Rin = R * .72, Rh = R * .27, Rb = R * .075, P = Math.PI * 2 / teeth;
-          const hwr = .29 * P * Rr, hwt = .17 * P * Ro, bev = Math.max(1.4, R * .012), sw = R * .055;
+          // m（モジュール）があるときは規格どおりの歯形：歯先 = ピッチ円 + m、歯底 = ピッチ円 − 1.25m、ピッチ円上の歯厚 = πm/2
+          const m = g.m, ph = g.ph || 0, P = Math.PI * 2 / teeth;
+          const Ro = R, Rr = m ? R - 2.25 * m : R * (1 - Math.min(.11, 2.6 / teeth * 1.05));
+          const Rin = m ? Math.min(R * .72, Rr - Math.max(2.2 * m, R * .09)) : R * .72, Rh = R * .27, Rb = R * .075;
+          const hwr = m ? Math.PI * m / 4 * 1.32 : .29 * P * Rr, hwt = m ? Math.PI * m / 4 * .78 : .17 * P * Ro, bev = Math.max(1.2, Math.min(R * .012, m ? m * .35 : 9)), sw = R * .055;
           const bolts = []; for (let j = 0; j < 6; j++) { const a = j * Math.PI / 3 + .52; bolts.push([Math.cos(a) * Rh * .64, Math.sin(a) * Rh * .64]); }
           const rg = (Rin * .2 + Rr * .8) - R * .045;
           each(b, cx - R - 2, cy - R - 2, cx + R + 2, cy + R + 2, (x, y, i) => {
             const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy); if (r > Ro + 1) return;
-            const a = Math.atan2(dy, dx), f = a / P - Math.floor(a / P) - .5, arc = Math.abs(f) * P * r;
+            const a = Math.atan2(dy, dx) - ph, f = a / P - Math.floor(a / P) - .5, arc = Math.abs(f) * P * r;
             const hw = hwr + (hwt - hwr) * cl((r - Rr) / (Ro - Rr));
             const dOut = Math.min(r - Rr, Math.max(r - Ro, arc - hw));
             let ds = 1e9; for (let j = 0; j < spokes; j++) { const pa = j * Math.PI * 2 / spokes, c = Math.cos(a - pa); if (c > 0) ds = Math.min(ds, Math.abs(r * Math.sin(a - pa))); }
@@ -1998,6 +2001,14 @@
           });
         }
         const pipe = (b, x1, y1, x2, y2, r, z, o) => lathe(b, x1, y1, x2, y2, () => r, z, o);
+        // 曲げ管（トーラスの四分の一）。bx,by：曲がりの中央の向き
+        function torus(b, cx, cy, R, r, bx, by, z, o) {
+          each(b, cx - R - r - 1, cy - R - r - 1, cx + R + r + 1, cy + R + r + 1, (x, y, i) => {
+            const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy); if (d < 1e-6 || (dx * bx + dy * by) / d < .69) return;
+            const q = d - R, e = r - Math.abs(q); if (e < -1) return;
+            put(b, i, cl(e * b.k + .5), z + Math.sqrt(Math.max(0, r * r - q * q)), o, q, Math.atan2(dy, dx) * R, Math.atan2(dy, dx));
+          });
+        }
         // ねじ（すり割り付きの丸頭）
         function screw(b, cx, cy, r, z, ang, o) {
           each(b, cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1, (x, y, i) => {
@@ -2091,7 +2102,7 @@
             const nv = Math.max(0, nx * vx + ny * vy + nz * vz), rx = 2 * nv * nx - vx, ry = 2 * nv * ny - vy, rz = 2 * nv * nz - vz;
             const lp = pool[4] + (1 - pool[4]) * Math.exp(-(((x - pool[0]) / pool[2]) ** 2 + ((y - pool[1]) / pool[3]) ** 2));
             let ar, ag, ab, ro, metal, f0 = .035, pr = .2, pg = .26, pb = .21;
-            if (m === MAT.BRASS || m === MAT.BRONZE || m === MAT.STEEL || m === MAT.IRON) {
+            if (m === MAT.BRASS || m === MAT.BRONZE || m === MAT.STEEL || m === MAT.IRON || m === MAT.COPPER) {
               metal = 1;
               const scr = SC[((Math.floor(y * 1.6) & 511) << 9) + (Math.floor(x * 1.6) & 511)];
               if (m === MAT.BRASS) {                                             // くすんだアンティーク真鍮
@@ -2100,6 +2111,9 @@
               } else if (m === MAT.BRONZE) {                                     // オイルを染み込ませて磨いた深いブロンズ
                 const q = sst(.28, .78, fbm(x * .016, y * .016, 9 + sd, 4));
                 ar = .36 * (1 - q) + .16 * q; ag = .23 * (1 - q) + .095 * q; ab = .13 * (1 - q) + .05 * q; ro = .44 + .12 * q + st * .04;
+              } else if (m === MAT.COPPER) {                                     // 経年で褐色に落ち着いた銅
+                const q = sst(.3, .75, fbm(x * .018, y * .018, 17 + sd, 4));
+                ar = .58 * (1 - q) + .3 * q; ag = .31 * (1 - q) + .14 * q; ab = .2 * (1 - q) + .085 * q; ro = .42 + .12 * q + st * .04;
               } else if (m === MAT.IRON) {                                       // 艶消しの黒鉄
                 const q = fbm(x * .02, y * .02, 21 + sd, 4);
                 ar = .085 + .045 * q; ag = .082 + .042 * q; ab = .08 + .04 * q; ro = .64; pr = .13; pg = .07; pb = .035;
@@ -2151,7 +2165,7 @@
         }
         function shade(b, opt) { const s = shader(b, opt); s.rows(0, b.h); return s.img; }
         function toCanvas(b, img) { const c = document.createElement('canvas'); c.width = b.w; c.height = b.h; c.getContext('2d').putImageData(img, 0, 0); return c; }
-        return { MAT, buf, each, put, gear, box, ring, lathe, pipe, screw, engrave, shader, shade, toCanvas, hash, vn, fbm, sst, cl };
+        return { MAT, buf, each, put, gear, box, ring, lathe, pipe, torus, screw, engrave, shader, shade, toCanvas, hash, vn, fbm, sst, cl };
       })();
 
       // ---- 舞台の構成（舞台座標 1600×900）----
@@ -2159,23 +2173,47 @@
       // spec: side/top/bottom 枠の太さ, wins 窓（角丸の四角）, gears 歯車, extras 枠の上に置く物, post 陰影計算の後に描く物
       const sdRR = (x, y, x0, y0, x1, y1, r) => { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, qx = Math.abs(x - cx) - ((x1 - x0) / 2 - r), qy = Math.abs(y - cy) - ((y1 - y0) / 2 - r);
         return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; };
-      const G = (x, y, R, teeth, dur, rev, mat, spokes) => ({ x, y, R, teeth, dur, rev, mat: mat || 'b', spokes: spokes || (R > 90 ? 5 : 4), z: -12 });
+      // 歯車列：歯の大きさ（モジュール m）をそろえ、中心間距離をピッチ円の和にし、歯と歯溝が向き合う角度に合わせる。
+      // 回転の速さは歯数に比例した周期（＝角速度は歯数に反比例）、隣どうしは逆回転なので、回っても噛み合ったまま。
+      function train(x, y, N0, m, ph0, steps, dur0, rev0, mirror) {
+        const sp = (N) => N >= 30 ? 6 : N >= 20 ? 5 : 4;
+        const mk = (x, y, N, ph, rev) => ({ x, y, teeth: N, m, ph, rev, R: m * N / 2 + m, dur: dur0 * N / N0, mat: 'b', spokes: sp(N), z: -12 });
+        const out = [mk(x, y, N0, ph0, rev0)];
+        for (const [N, deg] of steps) {
+          const a = out[out.length - 1], phi = deg * Math.PI / 180, PA = Math.PI * 2 / a.teeth, d = m * (a.teeth + N) / 2;
+          let al = ((a.ph + .5 * PA - phi) % PA + PA) % PA; if (al > PA / 2) al -= PA;
+          out.push(mk(a.x + Math.cos(phi) * d, a.y + Math.sin(phi) * d, N, phi + Math.PI - al * a.teeth / N, !a.rev));
+        }
+        // 左右対称の歯車列：位置を鏡写しにし、角度は π − θ、回転は逆向き
+        if (mirror) return out.map(g => Object.assign({}, g, { x: SCENE_W - g.x, ph: Math.PI - g.ph, rev: !g.rev, mirror: true }));
+        return out;
+      }
+      const LEFT_TRAIN = [118, 330, 30, 4, 0, [[18, 70], [26, 112], [20, 58]], 90, false];
+      const TOP_TRAIN = [346, 76, 26, 3, .1, [[18, 12], [28, -10], [16, 14], [24, -12], [18, 10]], 60, true];
+      // パイプ：pts を直角に折れ曲がる線でつなぐ（角は曲げ管、端は取付けフランジ）。mat：'cu' 銅 / 'fe' 黒鉄
       const CHAMP_SPEC = {
         side: 250, top: 150, bottom: 110, zf: 40, exposure: 1.05, gearExposure: .9,
         wins: [[48, 268, 202, 642, 18], [1398, 268, 1552, 642, 18], [296, 22, 724, 128, 14], [876, 22, 1304, 128, 14]],
-        gears: [G(96, 362, 120, 18, 150, false), G(180, 508, 80, 12, 100, true, 'z'), G(86, 604, 58, 10, 72, false),
-          G(1504, 362, 120, 18, 150, true), G(1420, 508, 80, 12, 100, false, 'z'), G(1514, 604, 58, 10, 72, true),
-          G(340, 78, 54, 10, 60, false), G(428, 64, 40, 8, 44, true, 'z'), G(520, 82, 60, 11, 66, false), G(614, 66, 42, 8, 46, true), G(694, 84, 50, 9, 56, false, 'z'),
-          G(1260, 78, 54, 10, 60, true), G(1172, 64, 40, 8, 44, false, 'z'), G(1080, 82, 60, 11, 66, true), G(986, 66, 42, 8, 46, false), G(906, 84, 50, 9, 56, true, 'z')],
-        keystone: true, nozzles: true, gauges: [[125, 728, 34], [1475, 728, 34]], plinth: true
+        gears: [...train(...LEFT_TRAIN), ...train(...LEFT_TRAIN, true), ...train(...TOP_TRAIN), ...train(...TOP_TRAIN, true)],
+        axles: true, keystone: true, nozzles: true, gauges: [[125, 728, 34], [1475, 728, 34]], plinth: true,
+        pipes: [
+          { pts: [[470, 845], [228, 845], [228, 150], [400, 150]], r: 13, mat: 'fe', bend: 30, ends: [1, 0], flanges: [[228, 300], [228, 600], [340, 845]], valves: [[228, 470]] },
+          { pts: [[400, 150], [1200, 150]], r: 11, mat: 'cu', ends: [0, 0], flanges: [[400, 150], [800, 150], [1200, 150]], valves: [[660, 150], [940, 150]] },
+          { pts: [[1200, 150], [1372, 150], [1372, 845], [1130, 845]], r: 13, mat: 'fe', bend: 30, ends: [0, 1], flanges: [[1372, 300], [1372, 600], [1260, 845]], valves: [[1372, 470]] },
+          { pts: [[159, 728], [228, 728]], r: 5, mat: 'cu', ends: [0, 0], flanges: [[200, 728]] },
+          { pts: [[1441, 728], [1372, 728]], r: 5, mat: 'cu', ends: [0, 0], flanges: [[1400, 728]] }
+        ]
       };
       const BACK_SPEC = {
         side: 62, top: 56, bottom: 44, zf: 30, exposure: .8, gearExposure: .75, pool: [800, 430, 980, 640, .3],
         wins: [[16, 150, 46, 750, 10], [1554, 150, 1584, 750, 10], [250, 14, 1350, 42, 10], [250, 864, 1350, 886, 8]],
-        gears: [G(-110, 300, 160, 24, 260, false), G(-80, 610, 125, 18, 200, true, 'z'), G(1710, 300, 160, 24, 260, true), G(1680, 610, 125, 18, 200, false, 'z'),
-          G(450, -112, 150, 22, 240, false), G(800, -78, 110, 16, 180, true, 'z'), G(1150, -112, 150, 22, 240, true),
-          G(600, 990, 120, 18, 200, true), G(1000, 990, 120, 18, 200, false, 'z')],
-        keystone: false, nozzles: false, gauges: [], plinth: false
+        gears: [...train(450, -112, 36, 8, 0, [[26, 9.75], [36, -9.75], [26, 9.75], [36, -9.75]], 300, false),
+          ...train(450, 1012, 36, 8, .05, [[26, -9.75], [36, 9.75], [26, -9.75], [36, 9.75]], 300, true),
+          ...train(-108, 180, 36, 8, .02, [[26, 80.7], [36, 99.3], [26, 80.7]], 300, true),
+          ...train(-108, 180, 36, 8, .02, [[26, 80.7], [36, 99.3], [26, 80.7]], 300, true, true)],
+        axles: false, keystone: false, nozzles: false, gauges: [], plinth: false,
+        pipes: [{ pts: [[54, 49], [1546, 49], [1546, 851], [54, 851], [54, 49]], closed: true, r: 6, mat: 'cu', bend: 14, ends: [0, 0],
+          flanges: [[300, 49], [800, 49], [1300, 49], [300, 851], [800, 851], [1300, 851], [54, 250], [54, 650], [1546, 250], [1546, 650]], valves: [[54, 450], [1546, 450]] }]
       };
       // 舞台を描く仕事を小分けにして返す。終わると out.res に { bgC, fgC, shC, gears } が入る
       function makeStageJobs(spec, out) {
@@ -2230,14 +2268,50 @@
             [[0, 0], [SCENE_W - cw, 0]].forEach(([cx, cy]) => { g.strokeRect(cx + 12, cy + 12, cw - 24, ch - 24); });
             if (spec.keystone) { g.strokeRect(736, 14, 128, y0 - 10); g.beginPath(); g.arc(800, y0 / 2 + 6, 34, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(800, y0 / 2 + 6, 22, 0, Math.PI * 2); g.stroke(); }
           }, 2.2, null);
-          if (spec.nozzles) NOZZLES.forEach((n, j) => {                                // 蒸気の噴出口（ブロンズ）
-            PR.ring(fg, n.bx, n.by, 0, 27, zf + 10, 14, bronze(30 + j), true);
-            PR.lathe(fg, n.bx, n.by, n.x, n.y, (t) => t < 14 ? 22 : t < 22 ? 18 : t < 60 ? 17 : t < 70 ? 21 : 21 - (t - 70) / 48 * 12, zf + 12, bronzeLin(40 + j));
-          });
           gauges.forEach(([gx, gy, r], j) => {
             PR.ring(fg, gx, gy, r - 2, r + 10, zf + 14, 10, bronze(50 + j), true);
             PR.ring(fg, gx, gy, 0, r - 1, zf + 8, 1, { m: M.ENAMEL }, false);
             PR.screw(fg, gx, gy, 3.2, zf + 10, .4, steel);
+          });
+          // 歯車の軸：裏板から出た軸を、ブロンズの座金と黒鉄のナットで留める（歯車が浮いて見えないように）
+          if (spec.axles) spec.gears.forEach(g => { if (inWin(g.x, g.y) < 0) { PR.ring(fg, g.x, g.y, 0, g.R * .15, zf - 30, 4, bronze(90), true); PR.screw(fg, g.x, g.y, g.R * .09, zf - 27, 0, Object.assign({ m: M.IRON, t: 1, p: .3, s: 91 }, { slot: false })); } });
+          // パイプ：直線・曲げ管・フランジ・バルブ・取付け座。途切れずに枠やほかの管につながる
+          (spec.pipes || []).forEach((p, pj) => {
+            const o = p.mat === 'cu' ? { m: M.COPPER, t: 2, p: .55, s: 100 + pj } : { m: M.IRON, t: 2, p: .45, s: 110 + pj };
+            const z = zf + 16, r = p.r, R = p.bend || r * 2.2, pts = p.pts, n = pts.length;
+            const dirOf = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+            const corner = (j) => (j > 0 && j < n - 1) || (p.closed && (j === 0 || j === n - 1));
+            for (let j = 0; j < n - 1; j++) {
+              const a = pts[j], b = pts[j + 1], d = dirOf(a, b), s0 = corner(j) ? R : 0, s1 = corner(j + 1) ? R : 0;
+              PR.pipe(fg, a[0] + d[0] * s0, a[1] + d[1] * s0, b[0] - d[0] * s1, b[1] - d[1] * s1, r, z, o);
+            }
+            for (let j = 0; j < n; j++) {
+              if (!corner(j) || (p.closed && j === n - 1)) continue;
+              const P = pts[j], prv = j > 0 ? pts[j - 1] : pts[n - 2], nxt = pts[j + 1], d0 = dirOf(prv, P), d1 = dirOf(P, nxt);
+              const bx = d0[0] - d1[0], by = d0[1] - d1[1], bl = Math.hypot(bx, by);
+              PR.torus(fg, P[0] - d0[0] * R + d1[0] * R, P[1] - d0[1] * R + d1[1] * R, R, r, bx / bl, by / bl, z, o);
+            }
+            const segDir = (x, y) => { for (let j = 0; j < n - 1; j++) { const a = pts[j], b = pts[j + 1];
+              if (Math.abs((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) < 1 && x >= Math.min(a[0], b[0]) - 1 && x <= Math.max(a[0], b[0]) + 1 && y >= Math.min(a[1], b[1]) - 1 && y <= Math.max(a[1], b[1]) + 1) return dirOf(a, b); } return [1, 0]; };
+            const collar = (x, y, len, rr, oo) => { const d = segDir(x, y); PR.pipe(fg, x - d[0] * len / 2, y - d[1] * len / 2, x + d[0] * len / 2, y + d[1] * len / 2, rr, z, oo); return d; };
+            (p.flanges || []).forEach(([x, y], j) => {                                   // フランジ：二枚の円盤をボルトで締める
+              const d = collar(x, y, 12, r + 6, bronze(120 + j)), px = -d[1], py = d[0];
+              [-1, 1].forEach(sg => PR.screw(fg, x + px * sg * (r + 3) - d[0] * 3, y + py * sg * (r + 3) - d[1] * 3, 2.4, z + r * .4, 0, Object.assign({ m: M.IRON, t: 1, p: .3, s: 7 }, { slot: false })));
+            });
+            (p.valves || []).forEach(([x, y], j) => {                                    // バルブ：ブロンズの弁箱と黒鉄のハンドル
+              collar(x, y, r * 3, r + 7, bronze(130 + j));
+              const rw = Math.max(10, r * 1.55), zw = z + r + 10;
+              PR.ring(fg, x, y, rw * .78, rw, zw, rw * .22, { m: M.IRON, t: 1, p: .35, s: 30 + j }, true);
+              for (let s = 0; s < 4; s++) { const a = s * Math.PI / 2 + .4; PR.pipe(fg, x, y, x + Math.cos(a) * rw * .82, y + Math.sin(a) * rw * .82, Math.max(1.2, rw * .09), zw, { m: M.IRON, t: 2, p: .3, s: 31 }); }
+              PR.screw(fg, x, y, rw * .24, zw + 1, 0, Object.assign({ m: M.IRON, t: 1, p: .3, s: 32 }, { slot: false }));
+            });
+            [0, 1].forEach(e => { if (!p.ends[e]) return; const P = pts[e ? n - 1 : 0], s = r + 12;       // 取付け座（四隅をボルト留め）
+              PR.box(fg, P[0] - s, P[1] - s, P[0] + s, P[1] + s, zf + 8, 7, 2, { m: M.IRON, t: 0, p: .4, s: 8 });
+              [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([u, v]) => PR.screw(fg, P[0] + u * (s - 5), P[1] + v * (s - 5), 2.8, zf + 15, 0, Object.assign(bronze(9), { slot: false }))); });
+          });
+          if (spec.nozzles) NOZZLES.forEach((n, j) => {                                // 蒸気の噴出口（ブロンズ）：管から分岐
+            PR.ring(fg, n.bx, n.by, 0, 27, zf + 26, 14, bronze(30 + j), true);
+            PR.lathe(fg, n.bx, n.by, n.x, n.y, (t) => t < 14 ? 22 : t < 22 ? 18 : t < 60 ? 17 : t < 70 ? 21 : 21 - (t - 70) / 48 * 12, zf + 30, bronzeLin(40 + j));
           });
           if (spec.plinth) {                                                          // 台座：無研磨の花崗岩にブロンズの帯
             PR.box(fg, C[0] - 330, 768, C[0] + 330, 940, zf + 6, 24, 6, granite);
@@ -2266,7 +2340,7 @@
           const s = Math.ceil((g.R + 2) * 2 * k), b = PR.buf(s, s, g.x - s / k / 2, g.y - s / k / 2, k);
           const o = g.mat === 'z' ? bronze(80 + j, .45) : brass(70 + j, .4);
           o.hub = { m: o.m, t: 3, p: o.p, s: o.s };
-          PR.gear(b, { x: g.x, y: g.y, R: g.R, teeth: g.teeth, spokes: g.spokes, z: g.z, th: Math.max(8, g.R * .08), o });
+          PR.gear(b, { x: g.x, y: g.y, R: g.R, teeth: g.teeth, spokes: g.spokes, z: g.z, th: Math.max(8, g.R * .08), o, m: g.m, ph: g.ph });
           gears.push({ c: PR.toCanvas(b, PR.shade(b, { shadow: false, exposure: spec.gearExposure, pool: spec.pool })), g, size: s / k });
         }));
         jobs.push(() => {
