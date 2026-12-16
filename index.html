@@ -697,7 +697,7 @@
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
       <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-16 (27)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (28)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
@@ -2572,6 +2572,7 @@
 
       function cancelReveal() {
         clearTimer(revealTimer); revealTimer = null; revealActive = false; champHold = null;
+        ovDismissed = null;   // 得点リセット・ルール切替・取り消しのあとの次の試合でも、優勝演出をもう一度出す
         removeOverlay();
         views.forEach(v => { if (v.pending) { clearTimer(v.pending); v.pending = null; } stopReveal(v); });
       }
@@ -2604,7 +2605,7 @@
         if (subEl.textContent !== subTxt) subEl.textContent = subTxt;
 
         if (setEnd) {
-          clearTimer(revealTimer); removeOverlay();
+          clearTimer(revealTimer); removeOverlay(); ovDismissed = null;
           revealActive = true;
           if (!cur.last) revealTimer = later(() => { revealActive = false; revealTimer = null; applyScoresVisibility(cur.rule); }, REVEAL_MS);
           else {
@@ -2612,7 +2613,7 @@
             const allShown = Math.min((cur.players.length - 1) * 170, 1200) + GEAR_REVEAL_MS + 300;
             champHold = cur.seq;
             later(() => { if (champHold === cur.seq) { champHold = null; markChamps(); } }, allShown);
-            later(() => { if (state.setEndSeq === cur.seq && !ovDismissed) { const c2 = snapshot(); if (c2.champs.length) showChamps(c2); } }, allShown + CHAMP_DELAY - 2600);
+            later(() => { if (state.setEndSeq === cur.seq && ovDismissed !== cur.seq) { const c2 = snapshot(); if (c2.champs.length) showChamps(c2); } }, allShown + CHAMP_DELAY - 2600);
           }
         }
         if (overlay.classList.contains('on') && (cur.rule !== 'timerace' || cur.seq !== champSeq)) removeOverlay();
