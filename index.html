@@ -527,23 +527,24 @@
       --cw: calc(94cqw / (var(--n) * 1.22));
       --uw: min(calc(var(--cw) * .86), calc(var(--rowh) * .27), 19cqw);
       --slot: calc(var(--rowh) * .13); --upad: 1.9cqh;
-      --ptop: 26cqh;      /* 名前プレートの上端：ルール名との余白を詰め、プレートを長くする */
+      --ptop: 25cqh;      /* 名前プレートの上端：ルール名との余白を詰め、プレートを長くする */
+      --pbot: 9cqh;       /* 下の余白：背景の枠と銅管に重ならないように */
       --extra: 0cqh;      /* 歯車の下に誤答の✕が入るルールだけ加算 */
-      --ph: calc(96cqh - var(--ptop) - var(--uw) - var(--extra) - 4.1cqh);
+      --ph: calc(100cqh - var(--pbot) - var(--ptop) - var(--uw) - var(--extra) - 4.1cqh);
       font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", "Times New Roman", serif;
       color: var(--text); background: var(--base);
     }
-    #displayStage[data-rule="nomx"] { --ptop: 21cqh; --extra: calc(2.2cqh + var(--uw) * .26); }
+    #displayStage[data-rule="nomx"] { --ptop: 20.5cqh; --extra: calc(2.2cqh + var(--uw) * .26); }
     /* 上部：ルール名（文字だけ） */
-    #displayStage .st-top { position: absolute; left: 0; right: 0; top: 0; height: 15cqh; display: flex; align-items: center; justify-content: center; z-index: 3; }
+    #displayStage .st-top { position: absolute; left: 0; right: 0; top: 4.2cqh; height: 15cqh; display: flex; align-items: center; justify-content: center; z-index: 3; }
     #displayStage .st-title { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; column-gap: 2.6cqw; text-align: center; }
     #displayStage .st-title #stTitle { display: block; font-size: 6.4cqh; font-weight: 900; letter-spacing: .14em; color: var(--brass); line-height: 1.15; }
     #displayStage .st-sub { font-size: 2.8cqh; letter-spacing: .12em; color: var(--muted); }
     #displayStage .st-sub:empty { display: none; }
-    #displayStage .st-exit { position: absolute; right: 1.6cqw; top: 1.6cqh; font: inherit; font-size: 1.8cqh; color: var(--muted); cursor: pointer; background: none; border: 0; padding: .6cqh 1cqh; opacity: .35; transition: opacity .25s; }
+    #displayStage .st-exit { position: absolute; right: 5cqw; top: 3cqh; font: inherit; font-size: 1.8cqh; color: var(--muted); cursor: pointer; background: none; border: 0; padding: .6cqh 1cqh; opacity: .35; transition: opacity .25s; }
     #displayStage .st-exit:hover { opacity: 1; }
 
-    #displayStage .st-row { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; justify-content: center; align-items: stretch; padding-top: calc(var(--ptop) - var(--slot) - var(--upad)); padding-bottom: 4cqh; box-sizing: border-box; gap: calc(var(--cw) * .22); z-index: 2; }
+    #displayStage .st-row { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; justify-content: center; align-items: stretch; padding-top: calc(var(--ptop) - var(--slot) - var(--upad)); padding-bottom: var(--pbot); box-sizing: border-box; gap: calc(var(--cw) * .22); z-index: 2; }
     #displayStage .col { width: var(--uw); display: flex; flex-direction: column; align-items: center; }
     #displayStage .slot { position: relative; flex: none; width: 100%; height: var(--slot); z-index: 6; }
     #displayStage .unit { position: relative; flex: 1 1 auto; min-height: 0; width: var(--uw); padding: var(--upad) var(--upad); box-sizing: content-box; overflow: hidden; display: flex; flex-direction: column; gap: 2.2cqh; }
@@ -594,7 +595,7 @@
 
     /* 石の扉（シャッター）：ザラついた明るい石・風化した欠け角。色の付いた光は使わない。質感の画像は起動時にcanvasで生成する */
     #displayStage .shutter {
-      position: absolute; inset: 0; z-index: 5; transform: translateY(-103%); pointer-events: none;
+      position: absolute; inset: 0 0 1.2cqh 0; z-index: 5; transform: translateY(-103%); pointer-events: none;
       background-color: #8a857c;
       background-image:
         radial-gradient(ellipse 85% 70% at 50% 42%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .34) 100%),
@@ -625,7 +626,7 @@
     @keyframes shDrop { 0% { transform: translateY(-103%); } 82% { transform: translateY(0); } 88% { transform: translateY(-2.4%); } 94% { transform: translateY(0); } 97% { transform: translateY(-.7%); } 100% { transform: translateY(0); } }
     @keyframes shDropSlow { 0% { transform: translateY(-103%); } 6% { transform: translateY(-102%); } 82% { transform: translateY(0); } 88% { transform: translateY(-2.2%); } 94% { transform: translateY(0); } 97% { transform: translateY(-.6%); } 100% { transform: translateY(0); } }
     @keyframes shLift { 0% { transform: translateY(0); } 100% { transform: translateY(-103%); } }
-    #displayStage .st-hint { position: absolute; right: 1.6cqw; bottom: 1.2cqh; font-size: 1.7cqh; letter-spacing: .08em; color: var(--muted); opacity: .4; z-index: 3; }
+    #displayStage .st-hint { position: absolute; right: 5cqw; bottom: 6.4cqh; font-size: 1.7cqh; letter-spacing: .08em; color: var(--muted); opacity: .4; z-index: 3; }
     #displayStage.fs .st-hint { display: none; }
 
     /* 優勝者の演出：周囲に風化した真鍮のパイプと歯車機構、圧力弁から中央のプレートへ高圧の蒸気 */
@@ -697,7 +698,7 @@
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
       <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-16 (25)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-16 (26)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
