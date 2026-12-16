@@ -640,6 +640,10 @@
     #displayStage .ov-stage { position: absolute; left: 50%; top: 50%; width: max(100cqw, 177.78cqh); height: max(100cqh, 56.25cqw); transform: translate(-50%, -50%); }
     #displayStage .ov-stage > canvas { position: absolute; display: block; }
     #displayStage .ov-gear { will-change: transform; }
+    /* 得点表示画面の背景：黒鉄の枠の奥に歯車、中央はスレートの平面。文字やプレートより奥で、暗く抑える */
+    #displayStage .st-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1.6s ease; }
+    #displayStage .st-bg.ready { opacity: 1; }
+    #displayStage .st-bg .ov-light { background: radial-gradient(ellipse 70% 74% at 50% 52%, rgba(0, 0, 0, .18) 30%, rgba(0, 0, 0, .3) 70%, rgba(0, 0, 0, .55) 100%); }
     #displayStage .ov-light { position: absolute; inset: 0; pointer-events: none;
       background: radial-gradient(ellipse 60% 72% at 50% 46%, rgba(0, 0, 0, 0) 38%, rgba(0, 0, 0, .42) 78%, rgba(0, 0, 0, .8) 100%); }
     #displayStage .ov .champ .nameplate.real { z-index: 0; background: none; box-shadow: none; }
@@ -693,7 +697,7 @@
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
       <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-16 (23)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-16 (24)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
@@ -849,6 +853,7 @@
 
   <!-- PC表示画面（スチームパンク）。操作画面とは独立した、表示専用のレイヤー -->
   <div id="displayStage" aria-live="off">
+    <div class="st-bg" id="stBg" aria-hidden="true"></div>
     <div class="st-top">
       <div class="st-title"><span id="stTitle"></span><div class="st-sub" id="stSub"></div></div>
       <button id="stExitBtn" class="st-exit" type="button">操作画面へ戻る</button>
@@ -1621,7 +1626,8 @@
       const root = $('displayStage'), row = $('stRow'), titleEl = $('stTitle'), subEl = $('stSub'), overlay = $('stOverlay');
       const views = new Map();
       const timers = new Set();
-      let prev = null, revealActive = false, revealTimer = null, champSeq = null, ovDismissed = null;
+      let prev = null, revealActive = false, revealTimer = null, champSeq = null, ovDismissed = null, champHold = null;
+      function markChamps() { const c = snapshot(); views.forEach((v, id) => v.col.classList.toggle('champ', c.champs.includes(id))); }
       const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
       const clearTimer = (t) => { if (t) { clearTimeout(t); timers.delete(t); } };
 
@@ -1904,7 +1910,7 @@
         return Object.assign(n, { ang, bx: n.x - Math.cos(ang) * 118, by: n.y - Math.sin(ang) * 118 });
       });
       const PR = (() => {
-        const MAT = { NONE: 0, BRASS: 1, COPPER: 2, GRANITE: 3, STEEL: 4, ENAMEL: 5, BLACK: 6 };
+        const MAT = { NONE: 0, BRASS: 1, BRONZE: 2, GRANITE: 3, STEEL: 4, ENAMEL: 5, BLACK: 6, IRON: 7, SLATE: 8 };
         const hash = (x, y, s) => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041)) | 0;
           h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
         const vn = (x, y, s) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
@@ -1997,7 +2003,7 @@
           each(b, cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1, (x, y, i) => {
             const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy), e = r - d; if (e < -1) return;
             let h = z + Math.sqrt(Math.max(0, r * r - d * d)) * .55;
-            const sl = Math.abs(dx * Math.sin(ang) - dy * Math.cos(ang)); if (sl < r * .14 && d < r * .86) h -= r * .3;
+            const sl = Math.abs(dx * Math.sin(ang) - dy * Math.cos(ang)); if (o.slot !== false && sl < r * .14 && d < r * .86) h -= r * .3;
             put(b, i, cl(e * b.k + .5), h, o, d, Math.atan2(dy, dx) * d, Math.atan2(dy, dx));
           });
         }
@@ -2014,13 +2020,29 @@
         const nrm = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
         const LK = nrm(-.45, -.58, .68), LR = nrm(.86, -.3, .4), LT = nrm(.05, -.92, .4), LF = nrm(.7, .1, .7);
         const lobe = (d, size, ro) => { const s = size + ro * ro * 1.3; return Math.exp((d - 1) / s) * (size + .03) / (s + .03); };
-        // スタジオの照明（大きな暖色のソフトボックスを左上に、細いストリップを右に、上から弱い天井光、下から床の照り返し）
+        // やわらかいスタジオ照明：左上に大きなディフューズのソフトボックス、右に弱い面光源、上から天井の拡散光（強い点光源やギラつく映り込みは作らない）
         function env(rx, ry, rz, ro, out) {
-          const k = lobe(rx * LK[0] + ry * LK[1] + rz * LK[2], .07, ro), r = lobe(rx * LR[0] + ry * LR[1] + rz * LR[2], .02, ro), t = lobe(rx * LT[0] + ry * LT[1] + rz * LT[2], .22, ro);
-          const fl = Math.max(0, ry) * .05;
-          out[0] = k * 5.2 + r * 2.0 + t * .55 + fl * 1.0 + .012;
-          out[1] = k * 4.15 + r * 1.8 + t * .5 + fl * .62 + .011;
-          out[2] = k * 2.85 + r * 1.55 + t * .46 + fl * .34 + .01;
+          const k = lobe(rx * LK[0] + ry * LK[1] + rz * LK[2], .34, ro), r = lobe(rx * LR[0] + ry * LR[1] + rz * LR[2], .2, ro), t = lobe(rx * LT[0] + ry * LT[1] + rz * LT[2], .8, ro);
+          const fl = Math.max(0, ry) * .04;
+          out[0] = k * 2.5 + r * .55 + t * .42 + fl + .014;
+          out[1] = k * 2.14 + r * .5 + t * .4 + fl * .7 + .013;
+          out[2] = k * 1.66 + r * .46 + t * .38 + fl * .45 + .012;
+        }
+        // 細かな擦り傷（512四方の模様を繰り返して使う）
+        let SCR = null;
+        function scratches() {
+          if (SCR) return SCR;
+          const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+          let sd = 7; const rn = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+          for (let i = 0; i < 260; i++) {
+            const x = rn() * N, y = rn() * N, a = rn() * Math.PI, l = 6 + rn() * rn() * 90;
+            for (let ox = -N; ox <= N; ox += N) for (let oy = -N; oy <= N; oy += N) {
+              g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(x + ox + Math.cos(a) * l * .5 + (rn() - .5) * 4, y + oy + Math.sin(a) * l * .5 + (rn() - .5) * 4, x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l);
+              g.strokeStyle = `rgba(255,255,255,${.12 + rn() * .3})`; g.lineWidth = .5 + rn() * .5; g.stroke(); }
+          }
+          const d = g.getImageData(0, 0, N, N).data; SCR = new Float32Array(N * N);
+          for (let i = 0; i < N * N; i++) SCR[i] = d[i * 4 + 3] / 255;
+          return SCR;
         }
         function boxBlur(src, w, h, r) {
           const tmp = new Float32Array(w * h), out = new Float32Array(w * h), n = 2 * r + 1;
@@ -2032,9 +2054,9 @@
             for (let y = 0; y < h; y++) { out[y * w + x] = s / n; s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x]; } }
           return out;
         }
-        // opt: { pool:[cx,cy,rx,ry,min] 照明の当たる範囲, exposure, shadow:true, grain }
+        // opt: { pool:[cx,cy,rx,ry,min] 照明の当たる範囲, exposure, shadow:true, grain, cam }
         function shader(b, opt) {
-          const { w, h, k, H, A, M, U, V, D, T, P, S } = b;
+          const { w, h, k, H, A, M, U, V, D, T, P, S } = b, SC = scratches();
           const rB = Math.max(2, Math.round(7 * k)), Hb = boxBlur(boxBlur(H, w, h, rB), w, h, rB);
           const rS = Math.max(1, Math.round(1.6 * k)), Hs = boxBlur(H, w, h, rS);
           const img = new ImageData(w, h), d = img.data, e = [0, 0, 0];
@@ -2045,72 +2067,79 @@
             const m = M[i], x = b.ox + (px + .5) / k, y = b.oy + (py + .5) / k;
             const il = i - (px > 0 ? 1 : 0), ir = i + (px < w - 1 ? 1 : 0), iu = i - (py > 0 ? w : 0), idn = i + (py < h - 1 ? w : 0);
             let nx = -(H[ir] - H[il]) * k / ((ir - il) || 1), ny = -(H[idn] - H[iu]) * k / (((idn - iu) / w) || 1), nz = 1;
-            const cav = Math.max(0, Hb[i] - H[i]), vex = Math.max(0, Hs[i] - Hb[i]) ;
-            let ao = 1 / (1 + cav * .075); ao *= ao;
+            const cav = Math.max(0, Hb[i] - H[i]), vex = Math.max(0, Hs[i] - Hb[i]);
+            let ao = 1 / (1 + cav * .07); ao *= ao;
             const edge = cl((H[i] - Hs[i]) * 1.2 + vex * .02);
-            // 影（光の方向へ高さを辿る）
+            // 影（光の方向へ高さを辿る。光が大きいので影の縁はやわらかく）
             let sh = 1;
             if (opt.shadow) { let occ = 0;
-              for (let s = 2; s < 70; s += s < 12 ? 1.5 : 3.5) {
+              for (let s = 2; s < 80; s += s < 12 ? 1.5 : 3.5) {
                 const qx = Math.round(px + sx * s * k), qy = Math.round(py + sy * s * k); if (qx < 0 || qy < 0 || qx >= w || qy >= h) break;
-                const dh = H[qy * w + qx] - (H[i] + s * rise); if (dh > 0) occ = Math.max(occ, dh / (s * .22 + 1.2)); if (occ >= 1) break; }
+                const dh = H[qy * w + qx] - (H[i] + s * rise); if (dh > 0) occ = Math.max(occ, dh / (s * .38 + 2)); if (occ >= 1) break; }
               sh = 1 - cl(occ); }
-            // ヘアライン（研磨の筋）
+            // 研磨の筋（サテン仕上げなので控えめ）
             let st = 0; const t = T[i], sd = S[i] * 7 + 3;
-            if (t === 1 || t === 2) st = (vn(U[i] * 1.6, V[i] * .015, sd) - .5) * .7 + (vn(U[i] * 5.3, V[i] * .04, sd + 5) - .5) * .5;
+            if (t === 1 || t === 2) st = (vn(U[i] * 1.6, V[i] * .015, sd) - .5) * .5 + (vn(U[i] * 5.3, V[i] * .04, sd + 5) - .5) * .35;
             else if (t === 3) {                                                  // ペルラージュ（小さな円を重ねた研磨）
               const g = 7, gx = Math.floor(U[i] / g), gy = Math.floor(V[i] / g); let best = -1, bd = 0, ba = 0;
               for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const cx = (gx + ox + .5) * g, cy = (gy + oy + .5) * g, dd = Math.hypot(U[i] - cx, V[i] - cy);
                 if (dd < g * .78) { const ord = hash(gx + ox, gy + oy, 77); if (ord > best) { best = ord; bd = dd; ba = Math.atan2(V[i] - cy, U[i] - cx); } } }
-              st = (vn(bd * 1.7, best * 40, sd) - .5) * 1.1; D[i] = ba; }
-            if (st) { nx += Math.cos(D[i]) * st * .16; ny += Math.sin(D[i]) * st * .16; }
+              st = (vn(bd * 1.7, best * 40, sd) - .5) * .8; D[i] = ba; }
+            if (st) { nx += Math.cos(D[i]) * st * .12; ny += Math.sin(D[i]) * st * .12; }
             const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
-            // カメラは舞台の正面・やや離れた位置（平らな面でも場所によって映り込みが変わる）
             let vx = cam[0] - x, vy = cam[1] - y, vz = cam[2]; const vl = Math.hypot(vx, vy, vz); vx /= vl; vy /= vl; vz /= vl;
             const nv = Math.max(0, nx * vx + ny * vy + nz * vz), rx = 2 * nv * nx - vx, ry = 2 * nv * ny - vy, rz = 2 * nv * nz - vz;
             const lp = pool[4] + (1 - pool[4]) * Math.exp(-(((x - pool[0]) / pool[2]) ** 2 + ((y - pool[1]) / pool[3]) ** 2));
-            let ar, ag, ab, ro, metal, f0 = .045;
-            if (m === MAT.BRASS || m === MAT.COPPER || m === MAT.STEEL) {
+            let ar, ag, ab, ro, metal, f0 = .035, pr = .2, pg = .26, pb = .21;
+            if (m === MAT.BRASS || m === MAT.BRONZE || m === MAT.STEEL || m === MAT.IRON) {
               metal = 1;
-              if (m === MAT.BRASS) {
-                const tn = fbm(x * .011, y * .011, 5 + sd, 3);
-                const tar = .58 + .48 * tn;
-                ar = .86 * tar; ag = .66 * tar; ab = .36 * tar; ro = .2 + .14 * (1 - tn) + st * .05;
-              } else if (m === MAT.COPPER) {
-                const ox_ = sst(.3, .72, fbm(x * .018, y * .018, 9 + sd, 4));
-                const q = .42 + .5 * ox_;
-                ar = .84 * (1 - q) + .32 * q; ag = .47 * (1 - q) + .14 * q; ab = .31 * (1 - q) + .085 * q; ro = .25 + .2 * ox_ + st * .05;
-              } else { ar = .6; ag = .6; ab = .62; ro = .2; }
+              const scr = SC[((Math.floor(y * 1.6) & 511) << 9) + (Math.floor(x * 1.6) & 511)];
+              if (m === MAT.BRASS) {                                             // くすんだアンティーク真鍮
+                const tn = fbm(x * .011, y * .011, 5 + sd, 3), tar = .5 + .42 * tn;
+                ar = .72 * tar; ag = .57 * tar; ab = .33 * tar; ro = .5 + .1 * (1 - tn) + st * .04;
+              } else if (m === MAT.BRONZE) {                                     // オイルを染み込ませて磨いた深いブロンズ
+                const q = sst(.28, .78, fbm(x * .016, y * .016, 9 + sd, 4));
+                ar = .36 * (1 - q) + .16 * q; ag = .23 * (1 - q) + .095 * q; ab = .13 * (1 - q) + .05 * q; ro = .44 + .12 * q + st * .04;
+              } else if (m === MAT.IRON) {                                       // 艶消しの黒鉄
+                const q = fbm(x * .02, y * .02, 21 + sd, 4);
+                ar = .085 + .045 * q; ag = .082 + .042 * q; ab = .08 + .04 * q; ro = .64; pr = .13; pg = .07; pb = .035;
+              } else { ar = .42; ag = .42; ab = .43; ro = .46; }
               const dk = .55 + .45 * ao; ar *= dk; ag *= dk; ab *= dk;
-              ar += edge * .1; ag += edge * .08; ab += edge * .04;                  // 擦れて明るくなった角
+              ar += edge * .1; ag += edge * .075; ab += edge * .045;             // 擦れて明るくなった角
+              const sc = scr * .55; ar *= 1 + sc; ag *= 1 + sc; ab *= 1 + sc; ro -= scr * .1;   // 細かな擦り傷
             } else {
               metal = 0;
-              if (m === MAT.GRANITE) {
+              if (m === MAT.GRANITE) {                                           // 無研磨でざらつきのある濃い花崗岩
                 const f1 = vn(x * .9, y * .9, 101), f2 = vn(x * .42 + 7, y * .42, 202), f3 = vn(x * 1.7, y * 1.7, 303), low = fbm(x * .006, y * .006, 404, 3);
-                let v = .02 + .016 * f3 + .01 * low;                             // 細かな結晶のモザイク
-                if (f2 > .6) v += (f2 - .6) * .11;                               // 灰色の長石のかたまり
-                if (f1 > .8) v += (f1 - .8) * .3;                                // 石英の粒
-                const mica = f3 < .1; if (mica) v = .008;                        // 黒雲母（よく光る）
-                ar = v * 1.05; ag = v; ab = v * .94; ro = mica ? .08 : .2; f0 = mica ? .08 : .05;
-              } else if (m === MAT.ENAMEL) { ar = .8; ag = .76; ab = .66; ro = .1; f0 = .05; }
-              else { ar = ag = ab = .015; ro = .25; }
+                let v = .026 + .02 * f3 + .012 * low;
+                if (f2 > .6) v += (f2 - .6) * .1;
+                if (f1 > .8) v += (f1 - .8) * .26;
+                if (f3 < .1) v = .012;
+                ar = v * 1.05; ag = v; ab = v * .95; ro = .9; f0 = .025;
+                nx += (hash(px, py, 5) - .5) * .25; ny += (hash(px, py, 6) - .5) * .25;  // ざらつき
+              } else if (m === MAT.SLATE) {                                      // 水磨きで艶を消した暗いスレート
+                const lay = vn(x * .004, y * .05, 501), fine = vn(x * 1.4, y * 1.4, 502), low = fbm(x * .008, y * .01, 503, 4);
+                const v = .043 + .007 * lay + .008 * low + .004 * fine;
+                ar = v; ag = v * 1.0; ab = v * .99; ro = .72; f0 = .03;
+              } else if (m === MAT.ENAMEL) { ar = .62; ag = .58; ab = .5; ro = .6; f0 = .03; }
+              else { ar = ag = ab = .015; ro = .7; }
             }
-            // 控えめな緑青：くぼみと継ぎ目にだけ
+            // 控えめな酸化被膜：くぼみと継ぎ目にだけ
             let pv = 0;
-            if (metal && P[i] > 0) { pv = P[i] * sst(.55, .8, fbm(x * .03, y * .03, 13 + sd, 4)) * (.25 + 1.1 * (1 - ao)) - edge * .8; pv = cl(pv) * .78; }
+            if (metal && P[i] > 0) { pv = P[i] * sst(.55, .8, fbm(x * .03, y * .03, 13 + sd, 4)) * (.25 + 1.1 * (1 - ao)) - edge * .8; pv = cl(pv) * .5; }
             env(rx, ry, rz, ro, e);
-            const ks = .3 + .7 * sh, fr = Math.pow(1 - nv, 5);
+            const ks = .25 + .75 * sh, fr = Math.pow(1 - nv, 5);
+            const wrap = (Math.max(0, nx * LK[0] + ny * LK[1] + nz * LK[2]) * .75 + .25) * sh;
             let cr, cg, cb;
             if (metal) {
-              const fr_ = fr * .6;
+              const fr_ = fr * .35;
               cr = (ar + (1 - ar) * fr_) * e[0] * ks; cg = (ag + (1 - ag) * fr_) * e[1] * ks; cb = (ab + (1 - ab) * fr_) * e[2] * ks;
             } else {
-              const lam = Math.max(0, nx * LK[0] + ny * LK[1] + nz * LK[2]) * 1.9 * sh + Math.max(0, nx * LF[0] + ny * LF[1] + nz * LF[2]) * .22 + .06;
-              const fs = f0 + (1 - f0) * fr;
-              cr = ar * lam * 1.06 + fs * e[0] * ks; cg = ag * lam + fs * e[1] * ks; cb = ab * lam * .9 + fs * e[2] * ks;
+              const lam = wrap * 1.7 + Math.max(0, nx * LF[0] + ny * LF[1] + nz * LF[2]) * .2 + .07;
+              const fs = f0 + (1 - f0) * fr * .5;
+              cr = ar * lam * 1.05 + fs * e[0] * ks; cg = ag * lam + fs * e[1] * ks; cb = ab * lam * .92 + fs * e[2] * ks;
             }
-            if (pv > 0) { const lam = Math.max(0, nx * LK[0] + ny * LK[1] + nz * LK[2]) * 1.6 * sh + .08;
-              cr = cr * (1 - pv) + .2 * lam * pv; cg = cg * (1 - pv) + .34 * lam * pv; cb = cb * (1 - pv) + .27 * lam * pv; }
+            if (pv > 0) { const lam = wrap * 1.4 + .08; cr = cr * (1 - pv) + pr * lam * pv; cg = cg * (1 - pv) + pg * lam * pv; cb = cb * (1 - pv) + pb * lam * pv; }
             const L = lp * ao * exp;
             cr *= L; cg *= L; cb *= L;
             // フィルム的な階調（ACES近似）→ ガンマ
@@ -2125,172 +2154,151 @@
         return { MAT, buf, each, put, gear, box, ring, lathe, pipe, screw, engrave, shader, shade, toCanvas, hash, vn, fbm, sst, cl };
       })();
 
-      // 歯車の配置（舞台座標）。mat：真鍮 or 酸化銅
-      const GEARS = [
-        { x: 800, y: 440, R: 292, teeth: 40, spokes: 6, dur: 240, rev: false, mat: 'b', z: 30 },
-        { x: 70, y: 880, R: 200, teeth: 24, spokes: 5, dur: 150, rev: false, mat: 'c', z: 22 },
-        { x: 322, y: 876, R: 96, teeth: 13, spokes: 4, dur: 72, rev: true, mat: 'b', z: 26 },
-        { x: 1530, y: 880, R: 200, teeth: 24, spokes: 5, dur: 150, rev: true, mat: 'c', z: 22 },
-        { x: 1278, y: 876, R: 96, teeth: 13, spokes: 4, dur: 72, rev: false, mat: 'b', z: 26 },
-        { x: 118, y: 196, R: 128, teeth: 18, spokes: 5, dur: 104, rev: true, mat: 'c', z: 22 },
-        { x: 262, y: 92, R: 66, teeth: 10, spokes: 4, dur: 56, rev: false, mat: 'b', z: 26 },
-        { x: 1482, y: 196, R: 136, teeth: 18, spokes: 5, dur: 110, rev: false, mat: 'c', z: 22 },
-        { x: 1338, y: 90, R: 70, teeth: 10, spokes: 4, dur: 58, rev: true, mat: 'b', z: 26 }
-      ];
-      const BEZEL = { r0: 318, r1: 382 };
-      let sceneCache = null;
-      // 舞台を描く（重いので一度だけ）。k：舞台座標1あたりの画素数
-      let sceneJobs = null;
-      // 舞台を描く仕事を小分けにする（表示モードに入った後に少しずつ進めて、画面が長く固まらないようにする）
-      function makeSceneJobs() {
+      // ---- 舞台の構成（舞台座標 1600×900）----
+      // 黒鉄の枠に開けた窓の奥に、くすんだ真鍮の歯車を組み込む。中央は水磨きのスレートの平らな面。
+      // spec: side/top/bottom 枠の太さ, wins 窓（角丸の四角）, gears 歯車, extras 枠の上に置く物, post 陰影計算の後に描く物
+      const sdRR = (x, y, x0, y0, x1, y1, r) => { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, qx = Math.abs(x - cx) - ((x1 - x0) / 2 - r), qy = Math.abs(y - cy) - ((y1 - y0) / 2 - r);
+        return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; };
+      const G = (x, y, R, teeth, dur, rev, mat, spokes) => ({ x, y, R, teeth, dur, rev, mat: mat || 'b', spokes: spokes || (R > 90 ? 5 : 4), z: -12 });
+      const CHAMP_SPEC = {
+        side: 250, top: 150, bottom: 110, zf: 40, exposure: 1.05, gearExposure: .9,
+        wins: [[48, 268, 202, 642, 18], [1398, 268, 1552, 642, 18], [296, 22, 724, 128, 14], [876, 22, 1304, 128, 14]],
+        gears: [G(96, 362, 120, 18, 150, false), G(180, 508, 80, 12, 100, true, 'z'), G(86, 604, 58, 10, 72, false),
+          G(1504, 362, 120, 18, 150, true), G(1420, 508, 80, 12, 100, false, 'z'), G(1514, 604, 58, 10, 72, true),
+          G(340, 78, 54, 10, 60, false), G(428, 64, 40, 8, 44, true, 'z'), G(520, 82, 60, 11, 66, false), G(614, 66, 42, 8, 46, true), G(694, 84, 50, 9, 56, false, 'z'),
+          G(1260, 78, 54, 10, 60, true), G(1172, 64, 40, 8, 44, false, 'z'), G(1080, 82, 60, 11, 66, true), G(986, 66, 42, 8, 46, false), G(906, 84, 50, 9, 56, true, 'z')],
+        keystone: true, nozzles: true, gauges: [[125, 728, 34], [1475, 728, 34]], plinth: true
+      };
+      const BACK_SPEC = {
+        side: 62, top: 56, bottom: 44, zf: 30, exposure: .8, gearExposure: .75, pool: [800, 430, 980, 640, .3],
+        wins: [[16, 150, 46, 750, 10], [1554, 150, 1584, 750, 10], [250, 14, 1350, 42, 10], [250, 864, 1350, 886, 8]],
+        gears: [G(-110, 300, 160, 24, 260, false), G(-80, 610, 125, 18, 200, true, 'z'), G(1710, 300, 160, 24, 260, true), G(1680, 610, 125, 18, 200, false, 'z'),
+          G(450, -112, 150, 22, 240, false), G(800, -78, 110, 16, 180, true, 'z'), G(1150, -112, 150, 22, 240, true),
+          G(600, 990, 120, 18, 200, true), G(1000, 990, 120, 18, 200, false, 'z')],
+        keystone: false, nozzles: false, gauges: [], plinth: false
+      };
+      // 舞台を描く仕事を小分けにして返す。終わると out.res に { bgC, fgC, shC, gears } が入る
+      function makeStageJobs(spec, out) {
         const sw = Math.max(screen.width || 1600, screen.height ? screen.height * 16 / 9 : 0) * Math.min(1.5, window.devicePixelRatio || 1);
         const k = Math.max(.8, Math.min(1.2, sw / SCENE_W));
         const W = Math.round(SCENE_W * k), H = Math.round(SCENE_H * k), C = CENTER, M = PR.MAT;
-        const brass = (s, p) => ({ m: M.BRASS, t: 1, p: p == null ? .35 : p, s: s || 1 }), copper = (s) => ({ m: M.COPPER, t: 1, p: .9, s: s || 2 });
-        const brassLin = (s, p) => ({ m: M.BRASS, t: 2, p: p == null ? .35 : p, s: s || 1 }), copperLin = (s) => ({ m: M.COPPER, t: 2, p: .9, s: s || 2 });
-        const granite = { m: M.GRANITE }, steel = { m: M.STEEL, t: 1 };
-
-        let bg, fg, bgC, fgC, bgS, fgS; const gears = [], gauges = [];
+        const x0 = spec.side, x1 = SCENE_W - spec.side, y0 = spec.top, y1 = SCENE_H - spec.bottom, zf = spec.zf;
+        const brass = (s, p) => ({ m: M.BRASS, t: 1, p: p == null ? .35 : p, s: s || 1 }), bronze = (s, p) => ({ m: M.BRONZE, t: 1, p: p == null ? .5 : p, s: s || 2 });
+        const bronzeLin = (s) => ({ m: M.BRONZE, t: 2, p: .5, s: s || 2 }), iron = { m: M.IRON, t: 0, p: .45, s: 4 };
+        const granite = { m: M.GRANITE }, slate = { m: M.SLATE }, steel = { m: M.STEEL, t: 1 };
+        const inWin = (x, y) => { let d = 1e9; for (const w of spec.wins) d = Math.min(d, sdRR(x, y, w[0], w[1], w[2], w[3], w[4])); return d; };
+        let bg, fg, bgS, fgS, bgC, fgC; const gears = [], gauges = spec.gauges;
         const jobs = [() => {
-        // ---- 奥：彫刻された濃い花崗岩の壁・床 ----
-        bg = PR.buf(W, H, 0, 0, k);
-        PR.each(bg, 0, 0, SCENE_W, SCENE_H, (x, y, i) => {
-          let h = 0;
-          if (y < 772) {                                                         // 切石積みの目地（V字の溝）
-            const row = Math.floor((y + 40) / 230), off = row % 2 ? 150 : 0, jx = ((x + off) % 300 + 300) % 300, jy = ((y + 40) % 230 + 230) % 230;
-            const dj = Math.min(jx, 300 - jx, jy, 230 - jy); h -= 4 * Math.max(0, 1 - dj / 3.2);
-            h += PR.fbm(x * .02, y * .02, 7, 3) * 1.6;                             // 手仕上げのわずかな起伏
-          }
-          const r = Math.hypot(x - C[0], y - C[1]);
-          if (r < 430) {                                                         // 歯車を収める円形の彫り込み（二段の段差）
-            h = -34 + 18 * PR.sst(402, 408, r) + 16 * PR.sst(418, 426, r);
-          }
-          if (y >= 772) h = 10 * PR.sst(772, 776, y) - 6 * PR.sst(786, 792, y);   // 床の段
-          PR.put(bg, i, 1, h, granite, x, y, Math.PI / 2);
-        });
-        // 縦の柱（溝彫りのある花崗岩の付け柱）
-        [[356, 432], [1168, 1244]].forEach(([x0, x1]) => {
-          PR.box(bg, x0, -10, x1, 772, 0, 22, 5, granite);
-          PR.each(bg, x0 + 10, 30, x1 - 10, 740, (x, y, i) => { const f = ((x - x0 - 10) % 14 + 14) % 14, q = (f - 7) / 5.2;
-            if (Math.abs(q) < 1 && y > 40 && y < 730) bg.H[i] -= 4.5 * Math.sqrt(1 - q * q) * PR.sst(40, 52, y) * PR.sst(730, 718, y); });
-          PR.box(bg, x0 - 12, 24, x1 + 12, 46, 22, 8, 3, granite); PR.box(bg, x0 - 12, 738, x1 + 12, 772, 22, 10, 3, granite);
-        });
-
+          // ---- 奥：中央はスレートの平らな面、枠の奥は暗い鉄の裏板 ----
+          bg = PR.buf(W, H, 0, 0, k);
+          PR.each(bg, 0, 0, SCENE_W, SCENE_H, (x, y, i) => {
+            const c = x > x0 - 6 && x < x1 + 6 && y > y0 - 6 && y < y1 + 6;
+            if (c) PR.put(bg, i, 1, 0, slate, x, y, 0);
+            else PR.put(bg, i, 1, -60, { m: M.IRON, t: 0, p: .3, s: 5 }, x, y, 0);
+          });
         }, () => {
-          bgS = PR.shader(bg, { shadow: true, exposure: 1.05 });
+          bgS = PR.shader(bg, { shadow: false, exposure: spec.exposure, pool: spec.pool });
         }];
-        for (let y = 0; y < H; y += 150) jobs.push(() => bgS.rows(y, y + 150));
-        jobs.push(() => {
-          bgC = PR.toCanvas(bg, bgS.img); bg = bgS = null;
-        }, () => {
-        // ---- 手前：花崗岩の文字盤リング・真鍮の管と噴出口・圧力計・台座 ----
-        fg = PR.buf(W, H, 0, 0, k);
-        const zf = 70;
-        PR.ring(fg, C[0], C[1], BEZEL.r0 - 10, BEZEL.r0 + 2, zf - 4, 10, brass(3, .25), true);         // 内側の真鍮の縁
-        PR.ring(fg, C[0], C[1], BEZEL.r0, BEZEL.r1, zf, 22, granite, false);                                // 花崗岩のベゼル
-        PR.each(fg, C[0] - BEZEL.r1, C[1] - BEZEL.r1, C[0] + BEZEL.r1, C[1] + BEZEL.r1, (x, y, i) => {          // 外周を丸く面取り
-          const r = Math.hypot(x - C[0], y - C[1]); if (r > BEZEL.r1 - 12 && r <= BEZEL.r1 && fg.M[i] === M.GRANITE) fg.H[i] -= 9 * PR.sst(BEZEL.r1 - 12, BEZEL.r1, r) ** 1.5; });
-        PR.ring(fg, C[0], C[1], BEZEL.r1 - 1, BEZEL.r1 + 9, zf - 10, 9, brass(4, .45), true);                 // 外側の真鍮の縁
-        PR.engrave(fg, (g) => {                                                                               // ローマ数字を彫って真鍮を象嵌
-          const nums = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
-          g.font = '600 30px "Times New Roman", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-          nums.forEach((s, j) => { const a = j * Math.PI / 6 - Math.PI / 2, rr = (BEZEL.r0 + BEZEL.r1) / 2 - 1;
-            g.save(); g.translate(C[0] + Math.cos(a) * rr, C[1] + Math.sin(a) * rr); g.rotate(a + Math.PI / 2); g.fillText(s, 0, 0); g.restore(); });
-          for (let j = 0; j < 60; j++) { if (j % 5 === 0) continue; const a = j * Math.PI / 30, r1 = BEZEL.r0 + 7, r2 = BEZEL.r0 + 14;
-            g.beginPath(); g.lineWidth = 1.6; g.moveTo(C[0] + Math.cos(a) * r1, C[1] + Math.sin(a) * r1); g.lineTo(C[0] + Math.cos(a) * r2, C[1] + Math.sin(a) * r2); g.stroke(); }
-        }, 2.2, brass(5, .2));
-        // 管
-        PR.pipe(fg, -40, 50, 1640, 50, 23, zf, copperLin(6));
-        PR.pipe(fg, -40, 112, 1640, 112, 12, zf - 6, brassLin(7));
-        PR.pipe(fg, 70, 30, 70, 800, 27, zf + 4, copperLin(8));
-        PR.pipe(fg, 1530, 30, 1530, 800, 27, zf + 4, copperLin(9));
-        const collar = (x1, y1, x2, y2, r, z) => PR.pipe(fg, x1, y1, x2, y2, r, z, brassLin(10, .5));
-        for (let x = 190; x < 1560; x += 260) { collar(x - 8, 50, x + 8, 50, 30, zf); collar(x + 100, 112, x + 110, 112, 17, zf - 6); }
-        for (let y = 180; y < 780; y += 170) { collar(70, y - 8, 70, y + 8, 34, zf + 4); collar(1530, y - 8, 1530, y + 8, 34, zf + 4); }
-        [[70, 50], [1530, 50]].forEach(([x, y]) => PR.ring(fg, x, y, 0, 40, zf + 8, 24, brass(11, .4), true));   // 角の継手
-        NOZZLES.forEach((n, j) => {
-          if (n.side) {
-            const rx = n.side < 0 ? 70 : 1530;
-            PR.pipe(fg, rx, n.by, n.bx, n.by, 16, zf + 2, copperLin(12 + j));
-            collar(n.bx + n.side * 46 - 6, n.by, n.bx + n.side * 46 + 6, n.by, 22, zf + 2);
-            const gx = n.side < 0 ? 196 : 1404, dir = n.by < 450 ? 1 : -1;
-            PR.pipe(fg, gx, n.by, gx, n.by + dir * 46, 7, zf + 4, brassLin(20 + j));
-            gauges.push([gx, n.by + dir * 82, 30]);
-          } else {
-            PR.pipe(fg, n.bx, 112, n.bx, n.by, 16, zf + 2, copperLin(12 + j));
-            collar(n.bx, 150 - 6, n.bx, 150 + 6, 22, zf + 2);
+        for (let y = 0; y < H; y += 180) jobs.push(() => bgS.rows(y, y + 180));
+        jobs.push(() => { bgC = PR.toCanvas(bg, bgS.img); bg = bgS = null; }, () => {
+          // ---- 手前：黒鉄の枠（窓あき）、ブロンズの縁取りと鋲、花崗岩の角石 ----
+          fg = PR.buf(W, H, 0, 0, k);
+          PR.each(fg, 0, 0, SCENE_W, SCENE_H, (x, y, i) => {
+            const ec = Math.max(x0 - x, x - x1, y0 - y, y - y1); if (ec < -1) return;     // 中央の開口部からの距離（枠の中で正）
+            const ew = inWin(x, y);                                                  // 窓からの距離（枠の中で正）
+            const e = Math.min(ec, ew); const cov = PR.cl(e * k + .5); if (cov <= 0) return;
+            let hgt = zf + 12 * PR.sst(0, 5, e), o = iron;
+            const band = (d, a, b2, hh) => d > a && d < b2 ? hh * Math.sin(Math.PI * (d - a) / (b2 - a)) : 0;
+            const bc = band(ec, 4, 16, 6), bw = band(ew, 3, 11, 4.5);
+            if (bc > 0 || bw > 0) { hgt += bc + bw; o = bronze(6, .5); }
+            hgt -= 1.4 * Math.exp(-(((ec - 26) / 1.2) ** 2));                         // 刻んだ細い溝
+            PR.put(fg, i, cov, hgt, o, x, y, Math.PI / 2);
+          });
+          // 鋲：枠の中ほどに等間隔
+          const rv = (x, y, r) => { if (inWin(x, y) > r + 3) PR.screw(fg, x, y, r, zf + 12, 0, Object.assign(bronze(7, .4), { slot: false })); };
+          for (let x = 40; x < SCENE_W - 20; x += 64) { rv(x, y0 / 2, 3.4); rv(x, SCENE_H - spec.bottom / 2, 3.4); }
+          for (let y = y0 + 30; y < y1; y += 64) { rv(x0 / 2, y, 3.4); rv(SCENE_W - x0 / 2, y, 3.4); }
+          // 角石：無研磨の花崗岩
+          const cw = Math.min(x0, 150), ch = Math.min(y0, 150);
+          [[0, 0], [SCENE_W - cw, 0], [0, SCENE_H - Math.min(spec.bottom, ch)], [SCENE_W - cw, SCENE_H - Math.min(spec.bottom, ch)]].forEach(([cx, cy], j) => {
+            const hh = j < 2 ? ch : Math.min(spec.bottom, ch);
+            PR.box(fg, cx, cy, cx + cw, cy + hh, zf + 2, 16, 4, granite);
+          });
+          if (spec.keystone) PR.box(fg, 724, 0, 876, y0 + 18, zf + 2, 18, 5, granite);
+          PR.engrave(fg, (g) => {
+            g.lineWidth = 1.6;
+            [[0, 0], [SCENE_W - cw, 0]].forEach(([cx, cy]) => { g.strokeRect(cx + 12, cy + 12, cw - 24, ch - 24); });
+            if (spec.keystone) { g.strokeRect(736, 14, 128, y0 - 10); g.beginPath(); g.arc(800, y0 / 2 + 6, 34, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(800, y0 / 2 + 6, 22, 0, Math.PI * 2); g.stroke(); }
+          }, 2.2, null);
+          if (spec.nozzles) NOZZLES.forEach((n, j) => {                                // 蒸気の噴出口（ブロンズ）
+            PR.ring(fg, n.bx, n.by, 0, 27, zf + 10, 14, bronze(30 + j), true);
+            PR.lathe(fg, n.bx, n.by, n.x, n.y, (t) => t < 14 ? 22 : t < 22 ? 18 : t < 60 ? 17 : t < 70 ? 21 : 21 - (t - 70) / 48 * 12, zf + 12, bronzeLin(40 + j));
+          });
+          gauges.forEach(([gx, gy, r], j) => {
+            PR.ring(fg, gx, gy, r - 2, r + 10, zf + 14, 10, bronze(50 + j), true);
+            PR.ring(fg, gx, gy, 0, r - 1, zf + 8, 1, { m: M.ENAMEL }, false);
+            PR.screw(fg, gx, gy, 3.2, zf + 10, .4, steel);
+          });
+          if (spec.plinth) {                                                          // 台座：無研磨の花崗岩にブロンズの帯
+            PR.box(fg, C[0] - 330, 768, C[0] + 330, 940, zf + 6, 24, 6, granite);
+            PR.box(fg, C[0] - 300, 778, C[0] + 300, 800, zf + 30, 5, 2.2, bronzeLin(60));
+            for (let x = C[0] - 285; x <= C[0] + 285; x += 95) PR.screw(fg, x, 789, 4.2, zf + 34, .3 + x * .01, steel);
+            PR.engrave(fg, (g) => { g.lineWidth = 2; g.strokeRect(C[0] - 312, 812, 624, 70); }, 2.5, null);
           }
-          PR.ring(fg, n.bx, n.by, 0, 25, zf + 6, 14, brass(30 + j, .45), true);
-          // 噴出口：段のついた真鍮の筒
-          PR.lathe(fg, n.bx, n.by, n.x, n.y, (t) => t < 14 ? 22 : t < 22 ? 18 : t < 60 ? 17 : t < 70 ? 21 : 21 - (t - 70) / 48 * 12, zf + 8, brassLin(40 + j, .3));
-        });
-        gauges.forEach(([gx, gy, r], j) => {
-          PR.ring(fg, gx, gy, r - 2, r + 9, zf + 10, 10, brass(50 + j, .3), true);
-          PR.ring(fg, gx, gy, 0, r - 1, zf + 6, 1, { m: M.ENAMEL }, false);
-          PR.screw(fg, gx, gy, 3.2, zf + 8, .4, steel);
-        });
-        // 台座：花崗岩の塊に、コート・ド・ジュネーブ風の真鍮の帯
-        PR.box(fg, C[0] - 330, 764, C[0] + 330, 940, zf - 20, 26, 7, granite);
-        PR.box(fg, C[0] - 300, 776, C[0] + 300, 800, zf + 6, 6, 2.2, { m: M.BRASS, t: 2, p: .2, s: 60 });
-        PR.each(fg, C[0] - 300, 776, C[0] + 300, 800, (x, y, i) => { if (fg.M[i] === M.BRASS) { const q = ((x - C[0]) % 22 + 22) % 22; fg.U[i] = Math.hypot(q - 11, y - 760) * 1.2; fg.D[i] = Math.atan2(y - 760, q - 11); } });
-        for (let x = C[0] - 285; x <= C[0] + 285; x += 95) PR.screw(fg, x, 788, 4.2, zf + 11, .3 + x * .01, steel);
-        PR.engrave(fg, (g) => { g.lineWidth = 2; g.strokeRect(C[0] - 312, 812, 624, 70); }, 2.5, null);
-
         }, () => {
-          fgS = PR.shader(fg, { shadow: true, exposure: 1.1 });
+          fgS = PR.shader(fg, { shadow: true, exposure: spec.exposure * 1.05, pool: spec.pool });
         });
         for (let y = 0; y < H; y += 200) jobs.push(() => fgS.rows(y, y + 200));
         jobs.push(() => {
           fgC = PR.toCanvas(fg, fgS.img); fg = fgS = null;
-        // 圧力計の目盛りと針、ガラスの映り込み
-        const fx = fgC.getContext('2d'); fx.setTransform(k, 0, 0, k, 0, 0);
-        gauges.forEach(([gx, gy, r], j) => {
-          fx.save(); fx.translate(gx, gy);
-          for (let q = 0; q <= 40; q++) { const a = (-225 + q * 6.75) * Math.PI / 180, big = q % 5 === 0;
-            fx.beginPath(); fx.moveTo(Math.cos(a) * r * (big ? .62 : .72), Math.sin(a) * r * (big ? .62 : .72)); fx.lineTo(Math.cos(a) * r * .82, Math.sin(a) * r * .82);
-            fx.strokeStyle = 'rgba(25,20,14,.9)'; fx.lineWidth = big ? 1.4 : .7; fx.stroke(); }
-          fx.beginPath(); fx.arc(0, 0, r * .77, (-225 + 230) * Math.PI / 180, 45 * Math.PI / 180); fx.strokeStyle = 'rgba(120,30,20,.75)'; fx.lineWidth = 2.4; fx.stroke();
-          const na = (-225 + (.35 + (j % 3) * .2) * 270) * Math.PI / 180;
-          fx.beginPath(); fx.moveTo(-Math.cos(na) * r * .18, -Math.sin(na) * r * .18); fx.lineTo(Math.cos(na) * r * .78, Math.sin(na) * r * .78); fx.strokeStyle = '#120d08'; fx.lineWidth = 1.8; fx.lineCap = 'round'; fx.stroke();
-          const gl = fx.createLinearGradient(-r, -r, r * .4, r * .4); gl.addColorStop(0, 'rgba(255,240,215,.28)'); gl.addColorStop(.45, 'rgba(255,240,215,.04)'); gl.addColorStop(1, 'rgba(255,240,215,0)');
-          fx.beginPath(); fx.arc(0, 0, r - 1, 0, Math.PI * 2); fx.fillStyle = gl; fx.fill();
-          fx.restore();
+          const fx = fgC.getContext('2d'); fx.setTransform(k, 0, 0, k, 0, 0);
+          gauges.forEach(([gx, gy, r], j) => {                                       // 圧力計の目盛りと針（艶のない文字盤）
+            fx.save(); fx.translate(gx, gy);
+            for (let q = 0; q <= 40; q++) { const a = (-225 + q * 6.75) * Math.PI / 180, big = q % 5 === 0;
+              fx.beginPath(); fx.moveTo(Math.cos(a) * r * (big ? .62 : .72), Math.sin(a) * r * (big ? .62 : .72)); fx.lineTo(Math.cos(a) * r * .82, Math.sin(a) * r * .82);
+              fx.strokeStyle = 'rgba(20,16,12,.85)'; fx.lineWidth = big ? 1.4 : .7; fx.stroke(); }
+            const na = (-225 + (.35 + (j % 3) * .2) * 270) * Math.PI / 180;
+            fx.beginPath(); fx.moveTo(-Math.cos(na) * r * .18, -Math.sin(na) * r * .18); fx.lineTo(Math.cos(na) * r * .78, Math.sin(na) * r * .78); fx.strokeStyle = '#120d08'; fx.lineWidth = 1.8; fx.lineCap = 'round'; fx.stroke();
+            fx.restore();
+          });
         });
-        });
-        // 歯車（回転させるので一枚ずつ）
-        const gearJobs = GEARS.map((g, j) => () => {
-          const pad = 2, s = Math.ceil((g.R + pad) * 2 * k), b = PR.buf(s, s, g.x - s / k / 2, g.y - s / k / 2, k);
-          const o = g.mat === 'b' ? brass(70 + j, .35) : copper(80 + j);
-          o.hub = { m: g.mat === 'b' ? M.BRASS : M.COPPER, t: 3, p: o.p, s: o.s };
-          PR.gear(b, { x: g.x, y: g.y, R: g.R, teeth: g.teeth, spokes: g.spokes, z: g.z, th: Math.max(10, g.R * .07), o });
-          gears.push({ c: PR.toCanvas(b, PR.shade(b, { shadow: false, exposure: 1.1 })), g, size: s / k });
-        });
-        jobs.push(...gearJobs, () => {
-        // 歯車が壁に落とす影
-        const bx = bgC.getContext('2d'); bx.setTransform(k, 0, 0, k, 0, 0);
-        const sdx = 24, sdy = 30;
-        GEARS.forEach(g => { bx.save(); bx.shadowColor = 'rgba(0,0,0,.82)'; bx.shadowBlur = 16 * k; bx.shadowOffsetX = (10000 + sdx * g.z / 30) * k; bx.shadowOffsetY = sdy * g.z / 30 * k;
-          bx.beginPath(); bx.arc(g.x - 10000, g.y, g.R * .96, 0, Math.PI * 2); bx.arc(g.x - 10000, g.y, g.R * .74, 0, Math.PI * 2, true); bx.fillStyle = '#000'; bx.fill('evenodd');
-          bx.beginPath(); bx.arc(g.x - 10000, g.y, g.R * .3, 0, Math.PI * 2); bx.fill(); bx.restore(); });
-        // 手前の物が奥に落とす影（別のcanvas）
-        const shC = document.createElement('canvas'); shC.width = W; shC.height = H;
-        const sx_ = shC.getContext('2d'); sx_.shadowColor = 'rgba(0,0,0,.78)'; sx_.shadowBlur = 18 * k; sx_.shadowOffsetX = W + 30 * k; sx_.shadowOffsetY = 38 * k; sx_.drawImage(fgC, -W, 0);
-          sceneCache = { bgC, fgC, shC, gears };
+        spec.gears.forEach((g, j) => jobs.push(() => {                               // 歯車（回転させるので一枚ずつ）
+          const s = Math.ceil((g.R + 2) * 2 * k), b = PR.buf(s, s, g.x - s / k / 2, g.y - s / k / 2, k);
+          const o = g.mat === 'z' ? bronze(80 + j, .45) : brass(70 + j, .4);
+          o.hub = { m: o.m, t: 3, p: o.p, s: o.s };
+          PR.gear(b, { x: g.x, y: g.y, R: g.R, teeth: g.teeth, spokes: g.spokes, z: g.z, th: Math.max(8, g.R * .08), o });
+          gears.push({ c: PR.toCanvas(b, PR.shade(b, { shadow: false, exposure: spec.gearExposure, pool: spec.pool })), g, size: s / k });
+        }));
+        jobs.push(() => {
+          // 歯車が裏板に落とす影
+          const bx = bgC.getContext('2d'); bx.setTransform(k, 0, 0, k, 0, 0);
+          spec.gears.forEach(g => { bx.save(); bx.shadowColor = 'rgba(0,0,0,.85)'; bx.shadowBlur = 18 * k; bx.shadowOffsetX = (10000 + 14) * k; bx.shadowOffsetY = 18 * k;
+            bx.beginPath(); bx.arc(g.x - 10000, g.y, g.R * .96, 0, Math.PI * 2); bx.arc(g.x - 10000, g.y, g.R * .74, 0, Math.PI * 2, true); bx.fillStyle = '#000'; bx.fill('evenodd');
+            bx.beginPath(); bx.arc(g.x - 10000, g.y, g.R * .3, 0, Math.PI * 2); bx.fill(); bx.restore(); });
+          // 枠が奥（歯車・スレート）に落とす影：光が大きいので広くやわらかく
+          const shC = document.createElement('canvas'); shC.width = W; shC.height = H;
+          const sx_ = shC.getContext('2d'); sx_.shadowColor = 'rgba(0,0,0,.8)'; sx_.shadowBlur = 26 * k; sx_.shadowOffsetX = W + 16 * k; sx_.shadowOffsetY = 22 * k; sx_.drawImage(fgC, -W, 0);
+          out.res = { bgC, fgC, shC, gears };
         });
         return jobs;
       }
-      function buildScene() {
-        if (!sceneCache) { if (!sceneJobs) sceneJobs = makeSceneJobs(); while (!sceneCache && sceneJobs.length) sceneJobs.shift()(); }
-        return sceneCache;
+      const stages = { champ: { spec: CHAMP_SPEC, res: null, jobs: null }, back: { spec: BACK_SPEC, res: null, jobs: null } };
+      function buildStage(name) {
+        const s = stages[name];
+        if (!s.res) { if (!s.jobs) s.jobs = makeStageJobs(s.spec, s); while (!s.res && s.jobs.length) s.jobs.shift()(); }
+        return s.res;
       }
-      function prebuildScene() {
-        if (sceneCache) return; if (!sceneJobs) sceneJobs = makeSceneJobs();
-        try { sceneJobs.shift()(); } catch (e) { sceneJobs = null; return; }
-        if (!sceneCache) setTimeout(prebuildScene, 40);
+      // 表示モードに入った後、背景→優勝演出の順に少しずつ描いておく
+      function prebuildStages(done) {
+        const name = !stages.back.res ? 'back' : !stages.champ.res ? 'champ' : null; if (!name) return;
+        const s = stages[name]; if (!s.jobs) s.jobs = makeStageJobs(s.spec, s);
+        try { s.jobs.shift()(); } catch (e) { s.jobs = null; return; }
+        if (s.res && name === 'back' && done) done();
+        setTimeout(() => prebuildStages(done), 40);
       }
-      // 舞台のDOM（毎回作り直す。canvasは使い回す）
-      function sceneEl() {
-        const sc = buildScene();
+      // 舞台のDOM（canvasは使い回す）
+      function stageEl(name) {
+        const sc = buildStage(name);
         const st = document.createElement('div'); st.className = 'ov-stage';
         const place = (c, x, y, w, h) => { c.style.left = (x / SCENE_W * 100) + '%'; c.style.top = (y / SCENE_H * 100) + '%'; c.style.width = (w / SCENE_W * 100) + '%'; c.style.height = (h / SCENE_H * 100) + '%'; st.appendChild(c); };
         sc.bgC.className = 'ov-l'; place(sc.bgC, 0, 0, SCENE_W, SCENE_H);
@@ -2299,6 +2307,13 @@
         sc.fgC.className = 'ov-l'; place(sc.fgC, 0, 0, SCENE_W, SCENE_H);
         const lt = document.createElement('div'); lt.className = 'ov-light'; st.appendChild(lt);
         return st;
+      }
+      const sceneEl = () => stageEl('champ');
+      // 得点表示画面の背景（描けたら静かに表示する）
+      const stBg = $('stBg');
+      function showBackdrop() {
+        if (!stBg || stBg.firstChild || !stages.back.res) return;
+        stBg.appendChild(stageEl('back')); requestAnimationFrame(() => stBg.classList.add('ready'));
       }
       // 優勝プレート：ヘアライン仕上げの真鍮板を花崗岩の枠にはめ込み、四隅をねじで留める（実寸の画素で描く）
       function plateCanvas(wPx, hPx, framePx) {
@@ -2310,7 +2325,7 @@
         PR.each(b, F, F, W - F, H - F, (x, y, i) => { if (b.M[i] === M.BRASS) { b.U[i] = x * 1.4 / Math.max(1, u * .6); b.V[i] = y; b.D[i] = 0; } });
         const sr = u * 3.2, si = u * 6.5;
         [[F + si, F + si], [W - F - si, F + si], [F + si, H - F - si], [W - F - si, H - F - si]].forEach(([x, y], j) => PR.screw(b, x, y, sr, F * .5 + u * 1.2, .5 + j * .9, { m: M.STEEL, t: 1 }));
-        return PR.toCanvas(b, PR.shade(b, { shadow: true, exposure: 1.15, pool: [W * .4, H * .2, W * 1.4, H * 1.1, .55], cam: [W / 2, H * .45, H * 2.4] }));
+        return PR.toCanvas(b, PR.shade(b, { shadow: true, exposure: .82, pool: [W * .4, H * .2, W * 1.4, H * 1.1, .5], cam: [W / 2, H * .45, H * 2.4] }));
       }
       // 「優勝」の文字：鋳物の真鍮文字（面取りの陰影つき）
       function letterCanvas(text, fontPx, family) {
@@ -2329,7 +2344,7 @@
           return o; };
         hgt = blur(blur(hgt));
         for (let i = 0; i < W * H; i++) if (mask[i] > 0) { b.A[i] = mask[i]; b.M[i] = M.BRASS; b.T[i] = 2; b.P[i] = .2; b.S[i] = 95; b.H[i] = Math.sqrt(hgt[i]) * fontPx * .09; b.U[i] = (i % W) * .8; b.V[i] = Math.floor(i / W); b.D[i] = 0; }
-        return PR.toCanvas(b, PR.shade(b, { shadow: false, exposure: 1.25, pool: [W * .3, -H, W * 2, H * 4, .6], grain: 0, cam: [W / 2, H * 3, W * 1.6] }));
+        return PR.toCanvas(b, PR.shade(b, { shadow: false, exposure: 1.05, pool: [W * .3, -H, W * 2, H * 4, .6], grain: 0, cam: [W / 2, H * 3, W * 1.6] }));
       }
 
       // ---- 蒸気（canvas） ----
@@ -2427,7 +2442,7 @@
           for (const p of parts) {
             const q = p.age / p.life, env = q < .12 ? q / .12 : Math.pow(1 - (q - .12) / .88, 1.3);
             const r = p.r + p.gr * p.age, g = p.layer ? fg : bg;
-            g.globalAlpha = Math.max(0, Math.min(1, p.a * env));
+            g.globalAlpha = Math.max(0, Math.min(1, p.a * env * .7));   // 中央の平面が見えるよう、蒸気は控えめに
             g.save(); g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot); g.drawImage(sprites[p.spr], -r, -r * p.sq, r * 2, r * 2 * p.sq); g.restore();
           }
           bg.globalAlpha = 1; fg.globalAlpha = 1;
@@ -2459,7 +2474,7 @@
       function showChamps(cur) {
         stopSteam(); overlay.innerHTML = '';
         const scene = document.createElement('div'); scene.className = 'ov-scene';
-        try { scene.appendChild(sceneEl()); } catch (e) { sceneJobs = null; /* 舞台を描けなくても、プレートと蒸気は出す */ }
+        try { scene.appendChild(sceneEl()); } catch (e) { stages.champ.jobs = null; /* 舞台を描けなくても、プレートと蒸気は出す */ }
         scene.insertAdjacentHTML('beforeend', '<canvas class="sm-back"></canvas>');
         overlay.appendChild(scene);
         const names = cur.players.filter(p => cur.champs.includes(p.id));
@@ -2484,7 +2499,7 @@
       overlay.addEventListener('click', () => { ovDismissed = champSeq; removeOverlay(); });
 
       function cancelReveal() {
-        clearTimer(revealTimer); revealTimer = null; revealActive = false;
+        clearTimer(revealTimer); revealTimer = null; revealActive = false; champHold = null;
         removeOverlay();
         views.forEach(v => { if (v.pending) { clearTimer(v.pending); v.pending = null; } stopReveal(v); });
       }
@@ -2497,10 +2512,10 @@
       // ---- メイン：render()のたびに呼ばれる ----
       let sceneQueued = false;
       function update() {
-        makeBasalt();
+        makeBasalt(); showBackdrop();
         if (!sceneQueued) {   // 優勝演出の舞台は重いので、表示モードに入って落ち着いたころに先に描いておく
           sceneQueued = true;
-          const go = () => { try { prebuildScene(); } catch (e) { /* 失敗しても優勝演出の表示時にもう一度描く */ } };
+          const go = () => { try { prebuildStages(showBackdrop); } catch (e) { /* 失敗しても優勝演出の表示時にもう一度描く */ } };
           if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
         }
         const cur = snapshot();
@@ -2520,7 +2535,13 @@
           clearTimer(revealTimer); removeOverlay();
           revealActive = true;
           if (!cur.last) revealTimer = later(() => { revealActive = false; revealTimer = null; applyScoresVisibility(cur.rule); }, REVEAL_MS);
-          else later(() => { if (state.setEndSeq === cur.seq && !ovDismissed) { const c2 = snapshot(); if (c2.champs.length) showChamps(c2); } }, CHAMP_DELAY);
+          else {
+            // 全員の歯車が回り終わって得点が出そろってから、優勝者を示す（枠の強調→優勝プレート）
+            const allShown = Math.min((cur.players.length - 1) * 170, 1200) + GEAR_REVEAL_MS + 300;
+            champHold = cur.seq;
+            later(() => { if (champHold === cur.seq) { champHold = null; markChamps(); } }, allShown);
+            later(() => { if (state.setEndSeq === cur.seq && !ovDismissed) { const c2 = snapshot(); if (c2.champs.length) showChamps(c2); } }, allShown + CHAMP_DELAY - 2600);
+          }
         }
         if (overlay.classList.contains('on') && (cur.rule !== 'timerace' || cur.seq !== champSeq)) removeOverlay();
 
@@ -2561,7 +2582,7 @@
           v.col.classList.toggle('won', p.won);
           v.col.classList.toggle('reach', p.reach);
           v.col.classList.toggle('fail', p.fail);
-          v.col.classList.toggle('champ', cur.champs.includes(p.id));
+          v.col.classList.toggle('champ', cur.champs.includes(p.id) && champHold !== cur.seq);
           setBadge(v, p, animate);
           updateShutter(v, p, cur, baseline || !pp, setEnd);
         });
