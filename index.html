@@ -692,12 +692,12 @@
   <div id="roomOverlay" class="room-overlay">
     <div class="room-box">
       <div class="room-title">ルームIDを入力</div>
-      <div class="muted">PCとスマホで<b>同じ4桁の数字</b>を入力して接続してください<br><span style="font-size:0.8rem">別のWi-Fiやモバイル回線どうしでも同期できます</span></div>
+      <div class="muted">PCとスマホで<b>同じ4桁の数字</b>を入力して接続してください</div>
       <input id="overlayRoomInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off" />
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
-      <button id="overlayRelayBtn" style="font-size:0.85rem">中継だけで接続（うまく同期しないとき）</button>
+      <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (30)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (31)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
@@ -1609,8 +1609,7 @@
       if (state.timerRunning) {
         if (state.timerSeconds > 0) {
           state.timerSeconds -= 1;
-          saveState(false);
-          if (isHost && directCount() > 0) broadcastState({ tick: true });
+          saveState(isHost || connections.length > 0);
         } else {
           state.timerRunning = false;
           saveState();
@@ -2719,14 +2718,9 @@
     document.getElementById('displayModeBtn').onclick = () => setDisplayMode(true);
     document.getElementById('exitDisplayBtn').onclick = () => setDisplayMode(false);
 
-    // ルーム同期
+    // ルーム同期（PeerJS）
     // 起動時は何にも接続しない。ルームID(4桁)を入力して初めて接続する。
-    // 2つの経路を同時に使う：
-    //  1) 直接接続（PeerJS / WebRTC）…同じWi-Fiなら速い。別のWi-Fi・モバイル回線どうしだと繋がらないことがある。
-    //     先にそのIDを取れた端末が「ホスト」、IDが使用済みなら「参加者」になる。
-    //  2) 中継（ntfy.sh 経由。HTTPSだけ）…別のWi-Fi・モバイル回線どうしでも届く。
-    // 送る状態には1回ごとのIDを付け、同じものが両方の経路から届いても2回目は無視する（古い状態に戻らない）。
-    // IDの無い状態（旧版の端末から）はそのまま採用する。
+    // 先にそのIDを取れた端末が「ホスト」、IDが使用済みなら「参加者」になる。
     const urlParams = new URLSearchParams(location.search);
     const ROOM_KEY = 'quiz_time_race_last_room';
     const MAX_RETRY = 3;
@@ -2736,27 +2730,12 @@
     const overlayCloseBtn = document.getElementById('overlayCloseBtn');
     const statusEl = document.getElementById('syncStatus');
     const roomLabel = document.getElementById('roomLabel');
-    const PEER_OPTS = window.QUIZ_PEER_OPTS || undefined;
-    const RELAY_BASE = window.QUIZ_RELAY_BASE || 'https://ntfy.sh/';
-    const myId = Math.random().toString(36).slice(2, 10);
     let currentRoom = null;
-    let connectToken = 0;   // ルーム全体の接続番号（ルーム変更で古い処理を無効にする）
-    let p2pToken = 0;       // 直接接続だけの接続番号
-    let relayToken = 0;     // 中継だけの接続番号
+    let connectToken = 0;   // 古い接続処理の後始末を無効にするための番号
     let retryTimer = null;
-    let relayRetryTimer = null;
     let attemptCount = 0;
-    let p2pGaveUp = false;
+    let transport = null;   // 'p2p'（PeerJS） | 'relay'（HTTPS中継）
     let relay = null;
-
-    // ---- 送信ID：同じ状態を二重に採用しないため ----
-    let sendSeq = 0;
-    const seenIds = new Set();
-    function newMsgId() { const id = myId + ':' + (++sendSeq); markSeen(id); return id; }
-    function markSeen(id) {
-      seenIds.add(id);
-      if (seenIds.size > 500) seenIds.delete(seenIds.values().next().value);
-    }
 
     function setStatus(text) { statusEl.textContent = text; }
     function setOverlayMsg(text, isError) {
@@ -2771,118 +2750,71 @@
     }
     function hideOverlay() { overlay.style.display = 'none'; }
 
-    function directCount() {
-      if (isHost) return connections.filter(c => c.open).length;
-      return (hostConn && hostConn.open) ? 1 : 0;
-    }
-    function updateStatus() {
-      if (!currentRoom) return;
-      const n = directCount();
-      const relayOk = !!(relay && relay.open);
-      const parts = [];
-      if (isHost || n) parts.push(isHost ? `直接 ${n}台` : '直接接続');
-      if (relayOk) parts.push('中継OK');
-      if (parts.length) { setStatus(`🟢 同期中 (${currentRoom}) ・${parts.join('・')}`); return; }
-      if (relay && relay.failed) setStatus('⚠ 中継に接続できません（同じWi-Fiどうしのみ同期）');
-      else setStatus('接続中...');
-    }
-    function onAnyConnected() {
-      attemptCount = 0;
-      hideOverlay();
-      try { localStorage.setItem(ROOM_KEY, currentRoom); } catch (e) {}
-      updateStatus();
-    }
-
     function applyRemoteState(s) {
       if (!s || typeof s !== 'object') return;
       const keepHistory = Array.isArray(s.history) ? s.history : (state.history || []);
       state = { ...defaultState(), ...s, history: keepHistory };
       saveState(false);
     }
-    // 届いた状態を採用する（同じIDは1回だけ）。採用したら true
-    function receiveState(s, id) {
-      if (id) {
-        if (seenIds.has(id)) return false;
-        markSeen(id);
-      }
-      applyRemoteState(s);
-      return true;
+
+    function broadcastState() {
+      if (transport === 'relay') { scheduleRelayPublish(); return; }
+      const payload = { type: 'STATE', state };
+      connections.forEach(c => { if (c.open) c.send(payload); });
+      if (hostConn && hostConn.open) hostConn.send(payload);
     }
 
-    function sendP2P(except, id) {
-      const payload = { type: 'STATE', state, id: id || newMsgId() };
-      connections.forEach(c => { if (c !== except && c.open) c.send(payload); });
-      if (hostConn && hostConn.open && hostConn !== except) hostConn.send(payload);
-    }
-    function sendStateTo(conn) { if (conn && conn.open) conn.send({ type: 'STATE', state, id: newMsgId() }); }
-    // opts.tick … タイマーの1秒ごとの更新（直接接続にだけ流す。中継の回数制限を使わないため）
-    function broadcastState(opts) {
-      if (!currentRoom) return;
-      const id = newMsgId();
-      sendP2P(null, id);
-      if (!(opts && opts.tick)) scheduleRelayPublish(id);
-    }
-
-    function stopP2P() {
+    function teardown() {
       clearTimeout(retryTimer);
-      p2pToken++;
-      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
-      connections = [];
-      hostConn = null;
-      isHost = false;
-    }
-    function stopRelay() {
-      clearTimeout(relayRetryTimer);
-      relayToken++;
+      connectToken++;
       if (relay) {
         clearTimeout(relay.pubTimer);
         try { relay.es.close(); } catch (e) {}
         relay = null;
       }
-    }
-    function teardown() {
-      connectToken++;
-      stopP2P();
-      stopRelay();
+      transport = null;
+      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+      connections = [];
+      hostConn = null;
+      isHost = false;
     }
 
-    function connectRoom(room, relayOnly) {
+    function connectRoom(room) {
       teardown();
+      if (typeof Peer === 'undefined') { startRelay(room); return; }  // PeerJSを読み込めない環境
+      transport = 'p2p';
+      const token = connectToken;
+      const alive = () => token === connectToken;
       currentRoom = room;
       roomLabel.textContent = room;
-      attemptCount = 0;
-      p2pGaveUp = false;
       setStatus('接続中...');
-      startRelay(room);
-      if (!relayOnly && typeof Peer !== 'undefined') startP2P(room);
-      else p2pGaveUp = true;
-    }
-
-    // ---- 直接接続（PeerJS）----
-    function startP2P(room) {
-      stopP2P();
-      const token = p2pToken;
-      const alive = () => token === p2pToken;
       const hostId = 'quiz-room-' + room;
+
+      function onConnected(text) {
+        attemptCount = 0;
+        setStatus(text);
+        hideOverlay();
+        try { localStorage.setItem(ROOM_KEY, room); } catch (e) {}
+      }
 
       function retry() {
         if (!alive()) return;
         attemptCount += 1;
-        stopP2P();
+        teardown();
         if (attemptCount >= MAX_RETRY) {
-          // 直接接続はあきらめる（別回線どうしなど）。中継だけで同期を続ける。
-          p2pGaveUp = true;
-          updateStatus();
-          checkAllFailed();
+          startRelay(room);   // P2Pがだめなら中継モードに自動で切り替える
           return;
         }
-        updateStatus();
-        const roomTok = connectToken;
-        retryTimer = setTimeout(() => { if (roomTok === connectToken) startP2P(room); }, 1500 + Math.random() * 1000);
+        setStatus(`再接続中... (${attemptCount}/${MAX_RETRY - 1})`);
+        retryTimer = setTimeout(() => connectRoom(room), 1500 + Math.random() * 1000);
+      }
+
+      function updateHostStatus() {
+        if (alive() && isHost) setStatus(`🟢 ホスト (${room}) ・接続 ${connections.length}台`);
       }
 
       function startAsClient() {
-        const cp = new Peer(PEER_OPTS);
+        const cp = new Peer();
         peer = cp;
         let opened = false;
         const timeout = setTimeout(() => { if (alive() && !opened) retry(); }, 8000);
@@ -2894,16 +2826,15 @@
             if (!alive()) return;
             opened = true;
             clearTimeout(timeout);
-            onAnyConnected();
+            onConnected(`🟢 同期中 (${room})`);
             c.send({ type: 'REQUEST_STATE' });
           });
           c.on('data', msg => {
-            if (!msg) return;
-            if (msg.type === 'STATE') receiveState(msg.state, msg.id);
-            else if (msg.type === 'REQUEST_STATE') sendStateTo(c);
+            if (msg && msg.type === 'STATE') applyRemoteState(msg.state);
           });
           c.on('close', () => {
             if (!alive()) return;
+            setStatus('切断されました。再接続中...');
             retry();
           });
           c.on('error', () => { if (alive() && !opened) retry(); });
@@ -2913,13 +2844,14 @@
 
       // まずホストとしてIDの取得を試みる
       let p;
-      try { p = new Peer(hostId, PEER_OPTS); } catch (e) { p2pGaveUp = true; checkAllFailed(); return; }
+      try { p = new Peer(hostId); } catch (e) { startRelay(room); return; }
       peer = p;
 
       p.on('open', () => {
         if (!alive()) return;
         isHost = true;
-        onAnyConnected();
+        onConnected('');
+        updateHostStatus();
       });
 
       p.on('connection', conn => {
@@ -2927,24 +2859,23 @@
         conn.on('open', () => {
           if (!alive()) return;
           connections.push(conn);
-          sendStateTo(conn);
-          updateStatus();
+          conn.send({ type: 'STATE', state });
+          updateHostStatus();
         });
         conn.on('data', msg => {
           if (!msg) return;
           if (msg.type === 'REQUEST_STATE') {
-            sendStateTo(conn);
+            conn.send({ type: 'STATE', state });
           } else if (msg.type === 'STATE') {
-            if (receiveState(msg.state, msg.id)) {
-              const fid = msg.id || newMsgId();
-              sendP2P(conn, fid);          // ほかの直接接続の端末へ
-              scheduleRelayPublish(fid);   // 中継だけで繋がっている端末へ
-            }
+            applyRemoteState(msg.state);
+            connections.forEach(other => {
+              if (other !== conn && other.open) other.send({ type: 'STATE', state });
+            });
           }
         });
         const drop = () => {
           connections = connections.filter(c => c !== conn);
-          updateStatus();
+          updateHostStatus();
         };
         conn.on('close', drop);
         conn.on('error', drop);
@@ -2957,29 +2888,30 @@
 
       p.on('error', err => {
         if (!alive()) return;
-        if (isHost) { updateStatus(); return; }
+        if (isHost) { setStatus('⚠ 通信エラー: ' + err.type); return; }
         if (err.type === 'unavailable-id') startAsClient();  // IDが使用中 = 相手がホスト
         else retry();
       });
     }
 
-    // ---- 中継（ntfy.sh 経由。HTTPSだけで通信するので、別のWi-Fiやモバイル回線どうしでも届く）----
-    // 全端末が対等で、操作した端末の最新状態を他の端末へ送る（版番号が新しい方を採用）。
+    // ---- 中継モード（ntfy.sh 経由。HTTPSだけで通信するので学校のネットワークでも通りやすい）----
+    // 全端末が対等で、操作した端末の最新状態を他の端末へ送る（後から操作した方が優先）。
+    const RELAY_BASE = window.QUIZ_RELAY_BASE || 'https://ntfy.sh/';
+    const myId = Math.random().toString(36).slice(2, 10);
+
     function relayPost(msg) {
       if (!relay) return;
       fetch(RELAY_BASE + relay.topic, { method: 'POST', body: JSON.stringify(msg) }).catch(() => {});
     }
-    function relaySendState(id) {
+    function relaySendState() {
       if (!relay) return;
       const { history, ...rest } = state;   // undo履歴は送らない（サイズ節約）
-      relayPost({ t: 'STATE', from: myId, id: id || newMsgId(), state: rest });
+      relayPost({ t: 'STATE', from: myId, state: rest });
     }
-    function scheduleRelayPublish(id) {
-      if (!relay || !relay.es) return;
-      relay.pubId = id;   // まとめて送るときは最後の操作のIDを使う
-      if (relay.pubTimer) return;
+    function scheduleRelayPublish() {
+      if (!relay || relay.pubTimer) return;
       relay.pubTimer = setTimeout(() => {
-        if (relay) { relay.pubTimer = null; relaySendState(relay.pubId); }
+        if (relay) { relay.pubTimer = null; relaySendState(); }
       }, 250);   // 連続操作は1回にまとめて送る
     }
     function onRelayMessage(raw) {
@@ -2989,60 +2921,48 @@
       try { msg = JSON.parse(d.message); } catch (e) { return; }
       if (!msg || msg.from === myId) return;
       if (msg.t === 'STATE') {
-        if (receiveState(msg.state, msg.id)) {
-          sendP2P(null, msg.id);   // 直接接続の端末へも回す
-        }
+        applyRemoteState(msg.state);
       } else if (msg.t === 'REQ') {
-        const tk = relayToken;
-        setTimeout(() => { if (tk === relayToken) relaySendState(); }, Math.random() * 400);
+        const tk = connectToken;
+        setTimeout(() => { if (tk === connectToken) relaySendState(); }, Math.random() * 400);
       }
     }
-    // 直接接続も中継も使えないときだけ、入力画面でエラーを出す
-    function checkAllFailed() {
-      if (!currentRoom) return;
-      const relayDown = !relay || relay.failed;
-      if (relayDown && p2pGaveUp && directCount() === 0) {
-        setStatus('🔴 接続できません');
-        setOverlayMsg('接続できませんでした。学校などのネットワークで通信が制限されている可能性があります。スマホのテザリングなどでお試しください。', true);
-        showOverlay(false);
-      }
+    function relayFail() {
+      teardown();
+      setStatus('🔴 接続できません');
+      setOverlayMsg('中継サーバーにも接続できませんでした。学校などのネットワークで通信が制限されている可能性があります。スマホのテザリングなどでお試しください。', true);
+      showOverlay(false);
     }
     function startRelay(room) {
-      stopRelay();
-      const token = relayToken;
-      const alive = () => token === relayToken;
+      teardown();
+      const token = connectToken;
+      const alive = () => token === connectToken;
+      transport = 'relay';
+      currentRoom = room;
+      roomLabel.textContent = room;
+      setStatus('中継モードで接続中...');
+      setOverlayMsg('中継モードで接続中...');
       const topic = 'quizrace-v1-' + room;
       let es;
       try { es = new EventSource(RELAY_BASE + topic + '/sse'); }
-      catch (e) { relay = { failed: true }; updateStatus(); checkAllFailed(); return; }
-      relay = { es, topic, pubTimer: null, open: false, failed: false };
-      const r = relay;
-      let everOpened = false;
-      const fail = () => {
-        r.open = false;
-        r.failed = true;
-        try { es.close(); } catch (e) {}
-        updateStatus();
-        checkAllFailed();
-        // しばらくしてからやり直す（回線が戻ったとき用）
-        const roomTok = connectToken;
-        relayRetryTimer = setTimeout(() => { if (alive() && roomTok === connectToken) startRelay(room); }, everOpened ? 3000 : 15000);
-      };
-      const watchdog = setTimeout(() => { if (alive() && !r.open) fail(); }, 10000);
+      catch (e) { relayFail(); return; }
+      relay = { es, topic, pubTimer: null };
+      let opened = false;
+      const watchdog = setTimeout(() => { if (alive() && !opened) relayFail(); }, 10000);
       es.onopen = () => {
         if (!alive()) return;
-        everOpened = true;
-        r.open = true;
-        r.failed = false;
+        opened = true;
         clearTimeout(watchdog);
-        onAnyConnected();
-        relayPost({ t: 'REQ', from: myId });   // 既に入っている端末に最新状態を要求（再接続時も）
+        setStatus(`🟢 中継モード (${room})`);
+        hideOverlay();
+        try { localStorage.setItem(ROOM_KEY, room); } catch (e) {}
+        relayPost({ t: 'REQ', from: myId });   // 既に入っている端末に最新状態を要求
       };
       es.onmessage = ev => { if (alive()) onRelayMessage(ev.data); };
       es.onerror = () => {
         if (!alive()) return;
-        if (es.readyState === 2) { clearTimeout(watchdog); fail(); }
-        else { r.open = false; updateStatus(); }
+        if (es.readyState === 2) { clearTimeout(watchdog); relayFail(); }
+        else if (opened) setStatus('中継モード: 再接続中...');
       };
     }
 
@@ -3052,8 +2972,9 @@
         setOverlayMsg('4桁の数字を入力してください', true);
         return;
       }
+      attemptCount = 0;
       setOverlayMsg('接続中...');
-      connectRoom(v, forceRelay === true);
+      if (forceRelay === true) startRelay(v); else connectRoom(v);
     }
 
     overlayInput.addEventListener('input', () => {
@@ -3081,7 +3002,7 @@
     });
     // ページを閉じる／再読み込みするときにルームIDを解放する
     window.addEventListener('pagehide', () => {
-      if (relay && relay.es) { try { relay.es.close(); } catch (e) {} }
+      if (relay) { try { relay.es.close(); } catch (e) {} }
       if (peer) { try { peer.destroy(); } catch (e) {} }
     });
 
