@@ -593,8 +593,29 @@
       52% { transform: translateX(-50%) scale(.85) rotate(-2deg); } 72% { transform: translateX(-50%) scale(1.25); } 100% { transform: translateX(-50%) scale(1) rotate(0); } }
 
     /* 石の扉（シャッター）：ザラついた明るい石・風化した欠け角。色の付いた光は使わない。質感の画像は起動時にcanvasで生成する */
+    /* 石の外枠：常に表示。シャッターは枠の内側にあり、上枠の裏から下りてくる */
+    #displayStage .unit { --fw: 1.5cqh; }
+    #displayStage .sframe { position: absolute; inset: 0 0 1.2cqh 0; z-index: 6; pointer-events: none; }
+    #displayStage .sframe .ring {
+      position: absolute; inset: 0; padding: var(--fw); box-sizing: border-box;
+      background-color: #77736b;
+      background-image: linear-gradient(rgba(0, 0, 0, .14), rgba(0, 0, 0, .14)), var(--basalt, none);
+      background-size: 100% 100%, 100% 100%; background-position: 0 0, 30% 60%;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      clip-path: var(--chip, none);
+    }
+    #displayStage .sframe .ring::before { /* 外側の角の面取り */
+      content: ""; position: absolute; inset: 0; box-shadow: inset 0 .25cqh 0 rgba(255, 252, 244, .22), inset .2cqh 0 0 rgba(255, 252, 244, .1), inset 0 -.3cqh .4cqh rgba(0, 0, 0, .45), inset -.2cqh 0 .3cqh rgba(0, 0, 0, .3);
+    }
+    #displayStage .sframe .ring::after { /* 内側の縁（開口部の角） */
+      content: ""; position: absolute; inset: var(--fw); box-shadow: 0 0 0 .22cqh rgba(15, 13, 11, .6), 0 .25cqh 0 .22cqh rgba(255, 252, 244, .14);
+    }
+    #displayStage .sframe::after { /* 開口部の奥に落ちる影 */
+      content: ""; position: absolute; inset: var(--fw); box-shadow: inset 0 .9cqh 1.2cqh -.4cqh rgba(0, 0, 0, .55), inset 0 0 .8cqh rgba(0, 0, 0, .35);
+    }
     #displayStage .shutter {
-      position: absolute; inset: 0 0 1.2cqh 0; z-index: 5; transform: translateY(-103%); pointer-events: none;
+      position: absolute; inset: var(--fw) var(--fw) calc(1.2cqh + var(--fw)) var(--fw); z-index: 5; transform: translateY(-103%); pointer-events: none;
       background-color: #8a857c;
       background-image:
         radial-gradient(ellipse 85% 70% at 50% 42%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .34) 100%),
@@ -603,7 +624,7 @@
       clip-path: var(--chip, none);
     }
     #displayStage .shutter::before { /* 彫り込まれた縁取りの溝 */
-      content: ""; position: absolute; inset: 2.6cqh 1.7cqh; pointer-events: none;
+      content: ""; position: absolute; inset: 1.4cqh 1cqh; pointer-events: none;
       border: .35cqh solid rgba(0, 0, 0, .45); box-shadow: 0 .22cqh 0 rgba(255, 252, 244, .22), inset 0 .22cqh 0 rgba(255, 252, 244, .14);
     }
     #displayStage .shutter::after { /* 縁の陰影（色の付いた光はなし） */
@@ -697,7 +718,7 @@
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
       <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (31)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (32)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
@@ -1767,13 +1788,14 @@
           `<div class="slot"></div><div class="unit">` +
           `<div class="nameplate"><span class="nm"></span><span class="stamp">失格</span></div>` +
           `<div class="gearplate">${gearSvg()}<div class="face"><span class="num">0</span></div></div><div class="miss"></div>` +
-          `<div class="shutter"><span class="rune"></span></div></div>`;
+          `<div class="shutter"><span class="rune"></span></div><div class="sframe"><div class="ring"></div></div></div>`;
         const v = { id: p.id, col, slot: col.querySelector('.slot'), unit: col.querySelector('.unit'),
           nm: col.querySelector('.nm'), plate: col.querySelector('.gearplate'), gear: col.querySelector('.gear'),
           face: col.querySelector('.face'), num: col.querySelector('.num'), miss: col.querySelector('.miss'),
           shutter: col.querySelector('.shutter'), angle: 0, big: null, badge: '', badgeEl: null,
           shut: 'open', pending: null, anims: [] };
         v.shutter.style.setProperty('--chip', chipPath());
+        col.querySelector('.sframe').style.setProperty('--chip', chipPath());
         return v;
       }
       function syncColumns(cur) {
