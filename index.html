@@ -536,7 +536,12 @@
       font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", "Times New Roman", serif;
       color: var(--text); background: var(--base);
     }
-    #displayStage[data-rule="nomx"] { --ptop: 20.5cqh; --extra: calc(2.2cqh + var(--uw) * .26); }
+    #displayStage[data-rule="nomx"] { --ptop: 20.5cqh; --extra: calc(.4cqh + var(--uw) * .26); }
+    /* ｎ〇ｍ×はプレートが高い位置から始まるので、ルール名を少し上げ、リーチ／勝ち抜けの札を少し小さく・枠の上に掛けて、ルール名と重ならないようにする */
+    #displayStage[data-rule="nomx"] .st-top { top: 2.6cqh; height: 15.6cqh; }
+    #displayStage[data-rule="nomx"] .badge { bottom: -1.8cqh; }
+    #displayStage[data-rule="nomx"] .badge.reach { font-size: min(calc(var(--uw) * .27), 4.2cqh); }
+    #displayStage[data-rule="nomx"] .badge.win { font-size: min(calc(var(--uw) * .42), 5cqh); }
     /* 上部：ルール名（文字だけ） */
     #displayStage .st-top { position: absolute; left: 0; right: 0; top: 4.2cqh; height: 15cqh; display: flex; align-items: center; justify-content: center; z-index: 3; }
     #displayStage .st-title { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; column-gap: 2.6cqw; text-align: center; }
@@ -548,7 +553,7 @@
 
     #displayStage .st-row { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; justify-content: center; align-items: stretch; padding-top: calc(var(--ptop) - var(--slot) - var(--upad)); padding-bottom: var(--pbot); box-sizing: border-box; gap: calc(var(--cw) * .22); z-index: 2; }
     #displayStage .col { width: var(--uw); display: flex; flex-direction: column; align-items: center; }
-    #displayStage .slot { position: relative; flex: none; width: 100%; height: var(--slot); z-index: 6; }
+    #displayStage .slot { position: relative; flex: none; width: 100%; height: var(--slot); z-index: 7; }
     #displayStage .unit { position: relative; flex: 1 1 auto; min-height: 0; width: var(--uw); padding: var(--upad) var(--upad) calc(var(--upad) + .8cqh); box-sizing: content-box; overflow: hidden; display: flex; flex-direction: column; gap: .4cqh; }
     /* 名前プレートと歯車の格納部の間は、石枠の内側と同じ .4cqh にそろえる（余白を均一に） */
     #displayStage .unit.slam { animation: slam .7s linear 1; animation-delay: 1.62s; }
