@@ -2758,6 +2758,7 @@
     }
 
     function broadcastState() {
+      if (transport === 'server') { scheduleServerPost(); return; }
       if (transport === 'relay') { scheduleRelayPublish(); return; }
       const payload = { type: 'STATE', state };
       connections.forEach(c => { if (c.open) c.send(payload); });
@@ -2767,6 +2768,7 @@
     function teardown() {
       clearTimeout(retryTimer);
       connectToken++;
+      stopServer();
       if (relay) {
         clearTimeout(relay.pubTimer);
         try { relay.es.close(); } catch (e) {}
@@ -2974,8 +2976,125 @@
       }
       attemptCount = 0;
       setOverlayMsg('接続中...');
-      if (forceRelay === true) startRelay(v); else connectRoom(v);
+      if (forceRelay === true) { startRelay(v); return; }
+      joinRoom(v);
     }
+
+    // ---- サーバー同期（このサイトと同じCloudflare上の /api/room/。どの回線どうしでも届く）----
+    // サーバーが使えないとき（未設定など）は、これまでの方式（直接接続→中継）で繋ぐ。
+    const SERVER_BASE = '/api/room/';
+    const srvId = Math.random().toString(36).slice(2, 10);
+    let srv = null;
+
+    function stopServer() {
+      if (!srv) return;
+      srv.dead = true;
+      clearTimeout(srv.postTimer);
+      clearTimeout(srv.pollTimer);
+      try { srv.ctrl && srv.ctrl.abort(); } catch (e) {}
+      srv = null;
+    }
+    function fetchJson(url, opts, ms) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), ms);
+      return fetch(url, { cache: 'no-store', ...opts, signal: ctrl.signal })
+        .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+        .finally(() => clearTimeout(t));
+    }
+    function joinRoom(room) {
+      teardown();
+      const token = connectToken;
+      currentRoom = room;
+      roomLabel.textContent = room;
+      setStatus('接続中...');
+      fetchJson(SERVER_BASE + room + '?v=-1', {}, 5000).then(d => {
+        if (token !== connectToken) return;
+        if (!d || !d.ok) throw new Error('no server');
+        startServer(room, d);
+      }).catch(() => {
+        if (token === connectToken) connectRoom(room);   // サーバーが使えない → これまでの方式
+      });
+    }
+    function startServer(room, first) {
+      transport = 'server';
+      srv = { room, v: 0, posting: false, dirty: false, postTimer: null, pollTimer: null, ctrl: null, dead: false, ok: true };
+      const s = srv;
+      if (first.v > 0 && first.state) {
+        s.v = first.v;
+        applyRemoteState(first.state);   // 既にルームにある最新の状態に合わせる
+      } else {
+        scheduleServerPost();            // 空のルーム → 自分の状態を置く
+      }
+      setStatus(`🟢 同期中 (${room}) ・サーバー`);
+      hideOverlay();
+      try { localStorage.setItem(ROOM_KEY, room); } catch (e) {}
+      serverPoll(s);
+    }
+    function serverStatus(s, ok) {
+      if (s.dead || s.ok === ok) return;
+      s.ok = ok;
+      setStatus(ok ? `🟢 同期中 (${s.room}) ・サーバー` : '⚠ サーバーに再接続中...');
+    }
+    function scheduleServerPost() {
+      const s = srv;
+      if (!s) return;
+      s.dirty = true;
+      if (s.postTimer || s.posting) return;
+      s.postTimer = setTimeout(() => { s.postTimer = null; serverPost(s); }, 120);   // 連続操作は1回にまとめる
+    }
+    function serverPost(s) {
+      if (s.dead || s.posting || !s.dirty) return;
+      s.dirty = false;
+      s.posting = true;
+      const { history, ...rest } = state;   // undo履歴は送らない
+      fetchJson(SERVER_BASE + s.room, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ src: srvId, state: rest })
+      }, 10000).then(d => {
+        if (d && d.ok && d.v > s.v) s.v = d.v;
+        serverStatus(s, true);
+      }).catch(() => {
+        s.dirty = true;   // 失敗したら送り直す
+        serverStatus(s, false);
+      }).finally(() => {
+        s.posting = false;
+        if (s.dead) return;
+        if (s.dirty) s.postTimer = setTimeout(() => { s.postTimer = null; serverPost(s); }, s.ok ? 50 : 2000);
+      });
+    }
+    function serverPoll(s) {
+      if (s.dead) return;
+      s.ctrl = new AbortController();
+      const ctrl = s.ctrl;
+      const t = setTimeout(() => ctrl.abort(), 30000);
+      fetch(SERVER_BASE + s.room + '?wait=1&v=' + s.v, { cache: 'no-store', signal: ctrl.signal })
+        .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+        .then(d => {
+          if (s.dead || !d || !d.ok) return;
+          serverStatus(s, true);
+          if (d.v > s.v) {
+            s.v = d.v;
+            // 自分が送った状態は適用しない。送信待ちの操作があるときも、その操作を優先する。
+            if (d.src !== srvId && d.state && !s.dirty && !s.posting) applyRemoteState(d.state);
+          }
+          serverPoll(s);
+        })
+        .catch(() => {
+          if (s.dead) return;
+          serverStatus(s, false);
+          s.pollTimer = setTimeout(() => serverPoll(s), 2000);
+        })
+        .finally(() => clearTimeout(t));
+    }
+    // スマホがスリープから戻ったら、すぐに最新を取り直す
+    document.addEventListener('visibilitychange', () => {
+      const s = srv;
+      if (!s || document.visibilityState !== 'visible') return;
+      try { s.ctrl && s.ctrl.abort(); } catch (e) {}
+      clearTimeout(s.pollTimer);
+      s.pollTimer = setTimeout(() => serverPoll(s), 100);
+    });
 
     overlayInput.addEventListener('input', () => {
       overlayInput.value = overlayInput.value.replace(/[^0-9]/g, '').slice(0, 4);
