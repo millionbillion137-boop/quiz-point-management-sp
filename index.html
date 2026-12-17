@@ -697,7 +697,7 @@
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
       <button id="overlayRelayBtn" style="font-size:0.85rem">中継だけで接続（うまく同期しないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (29)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (30)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
@@ -2725,10 +2725,10 @@
     //  1) 直接接続（PeerJS / WebRTC）…同じWi-Fiなら速い。別のWi-Fi・モバイル回線どうしだと繋がらないことがある。
     //     先にそのIDを取れた端末が「ホスト」、IDが使用済みなら「参加者」になる。
     //  2) 中継（ntfy.sh 経由。HTTPSだけ）…別のWi-Fi・モバイル回線どうしでも届く。
-    // どちらの経路から届いても「版番号(rev)」が新しい状態だけを採用するので、二重に届いても古い状態に戻らない。
+    // 送る状態には1回ごとのIDを付け、同じものが両方の経路から届いても2回目は無視する（古い状態に戻らない）。
+    // IDの無い状態（旧版の端末から）はそのまま採用する。
     const urlParams = new URLSearchParams(location.search);
     const ROOM_KEY = 'quiz_time_race_last_room';
-    const REV_KEY = 'quiz_time_race_sync_rev';
     const MAX_RETRY = 3;
     const overlay = document.getElementById('roomOverlay');
     const overlayInput = document.getElementById('overlayRoomInput');
@@ -2749,16 +2749,14 @@
     let p2pGaveUp = false;
     let relay = null;
 
-    // ---- 版番号（rev）：操作するたびに +1。同じ番号なら端末IDで決める ----
-    let syncRev = { n: 0, from: '' };
-    try {
-      const r = JSON.parse(localStorage.getItem(REV_KEY) || 'null');
-      if (r && typeof r.n === 'number') syncRev = { n: r.n, from: String(r.from || '') };
-    } catch (e) {}
-    function revNewer(a, b) { return a.n > b.n || (a.n === b.n && a.from > b.from); }
-    function saveRev() { try { localStorage.setItem(REV_KEY, JSON.stringify(syncRev)); } catch (e) {} }
-    function bumpRev() { syncRev = { n: syncRev.n + 1, from: myId }; saveRev(); }
-    function normRev(r) { return (r && typeof r.n === 'number') ? { n: r.n, from: String(r.from || '') } : { n: 0, from: '' }; }
+    // ---- 送信ID：同じ状態を二重に採用しないため ----
+    let sendSeq = 0;
+    const seenIds = new Set();
+    function newMsgId() { const id = myId + ':' + (++sendSeq); markSeen(id); return id; }
+    function markSeen(id) {
+      seenIds.add(id);
+      if (seenIds.size > 500) seenIds.delete(seenIds.values().next().value);
+    }
 
     function setStatus(text) { statusEl.textContent = text; }
     function setOverlayMsg(text, isError) {
@@ -2801,31 +2799,28 @@
       state = { ...defaultState(), ...s, history: keepHistory };
       saveState(false);
     }
-    // 届いた状態が自分より新しければ採用する。自分の方が新しければ送り返して相手を最新にする。
-    function receiveState(s, rev, replyNewer) {
-      rev = normRev(rev);
-      if (!revNewer(rev, syncRev)) {
-        if (revNewer(syncRev, rev) && replyNewer) replyNewer();
-        return false;
+    // 届いた状態を採用する（同じIDは1回だけ）。採用したら true
+    function receiveState(s, id) {
+      if (id) {
+        if (seenIds.has(id)) return false;
+        markSeen(id);
       }
-      syncRev = rev;
-      saveRev();
       applyRemoteState(s);
       return true;
     }
 
-    function p2pPayload() { return { type: 'STATE', state, rev: syncRev }; }
-    function sendP2P(except) {
-      const payload = p2pPayload();
+    function sendP2P(except, id) {
+      const payload = { type: 'STATE', state, id: id || newMsgId() };
       connections.forEach(c => { if (c !== except && c.open) c.send(payload); });
       if (hostConn && hostConn.open && hostConn !== except) hostConn.send(payload);
     }
+    function sendStateTo(conn) { if (conn && conn.open) conn.send({ type: 'STATE', state, id: newMsgId() }); }
     // opts.tick … タイマーの1秒ごとの更新（直接接続にだけ流す。中継の回数制限を使わないため）
     function broadcastState(opts) {
-      bumpRev();   // 未接続中の操作も数える（あとで繋いだときに新しい方が採用されるように）
       if (!currentRoom) return;
-      sendP2P(null);
-      if (!(opts && opts.tick)) scheduleRelayPublish();
+      const id = newMsgId();
+      sendP2P(null, id);
+      if (!(opts && opts.tick)) scheduleRelayPublish(id);
     }
 
     function stopP2P() {
@@ -2904,8 +2899,8 @@
           });
           c.on('data', msg => {
             if (!msg) return;
-            if (msg.type === 'STATE') receiveState(msg.state, msg.rev, () => c.open && c.send(p2pPayload()));
-            else if (msg.type === 'REQUEST_STATE') c.send(p2pPayload());
+            if (msg.type === 'STATE') receiveState(msg.state, msg.id);
+            else if (msg.type === 'REQUEST_STATE') sendStateTo(c);
           });
           c.on('close', () => {
             if (!alive()) return;
@@ -2932,17 +2927,18 @@
         conn.on('open', () => {
           if (!alive()) return;
           connections.push(conn);
-          conn.send(p2pPayload());
+          sendStateTo(conn);
           updateStatus();
         });
         conn.on('data', msg => {
           if (!msg) return;
           if (msg.type === 'REQUEST_STATE') {
-            conn.send(p2pPayload());
+            sendStateTo(conn);
           } else if (msg.type === 'STATE') {
-            if (receiveState(msg.state, msg.rev, () => conn.open && conn.send(p2pPayload()))) {
-              sendP2P(conn);          // ほかの直接接続の端末へ
-              scheduleRelayPublish(); // 中継だけで繋がっている端末へ
+            if (receiveState(msg.state, msg.id)) {
+              const fid = msg.id || newMsgId();
+              sendP2P(conn, fid);          // ほかの直接接続の端末へ
+              scheduleRelayPublish(fid);   // 中継だけで繋がっている端末へ
             }
           }
         });
@@ -2973,15 +2969,17 @@
       if (!relay) return;
       fetch(RELAY_BASE + relay.topic, { method: 'POST', body: JSON.stringify(msg) }).catch(() => {});
     }
-    function relaySendState() {
+    function relaySendState(id) {
       if (!relay) return;
       const { history, ...rest } = state;   // undo履歴は送らない（サイズ節約）
-      relayPost({ t: 'STATE', from: myId, rev: syncRev, state: rest });
+      relayPost({ t: 'STATE', from: myId, id: id || newMsgId(), state: rest });
     }
-    function scheduleRelayPublish() {
-      if (!relay || relay.pubTimer) return;
+    function scheduleRelayPublish(id) {
+      if (!relay || !relay.es) return;
+      relay.pubId = id;   // まとめて送るときは最後の操作のIDを使う
+      if (relay.pubTimer) return;
       relay.pubTimer = setTimeout(() => {
-        if (relay) { relay.pubTimer = null; relaySendState(); }
+        if (relay) { relay.pubTimer = null; relaySendState(relay.pubId); }
       }, 250);   // 連続操作は1回にまとめて送る
     }
     function onRelayMessage(raw) {
@@ -2991,8 +2989,8 @@
       try { msg = JSON.parse(d.message); } catch (e) { return; }
       if (!msg || msg.from === myId) return;
       if (msg.t === 'STATE') {
-        if (receiveState(msg.state, msg.rev, scheduleRelayPublish)) {
-          sendP2P(null);   // 直接接続の端末へも回す
+        if (receiveState(msg.state, msg.id)) {
+          sendP2P(null, msg.id);   // 直接接続の端末へも回す
         }
       } else if (msg.t === 'REQ') {
         const tk = relayToken;
@@ -3038,7 +3036,7 @@
         r.failed = false;
         clearTimeout(watchdog);
         onAnyConnected();
-        scheduleRelayPublish();                // 自分の状態も知らせる（新しい方が採用される）
+        relayPost({ t: 'REQ', from: myId });   // 既に入っている端末に最新状態を要求（再接続時も）
       };
       es.onmessage = ev => { if (alive()) onRelayMessage(ev.data); };
       es.onerror = () => {
