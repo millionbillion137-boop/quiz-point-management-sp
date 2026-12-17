@@ -773,11 +773,6 @@
     /* 黒漆を流し込んだ彫り文字：下の縁だけが光を受ける */
     #displayStage .ov .champ .nameplate.real .nm { color: #140d06; text-shadow: 0 .16cqh .02cqh rgba(255, 226, 160, .5), 0 -.1cqh .05cqh rgba(0, 0, 0, .7); }
     #displayStage .ov .champ .label { color: #e6c987; text-shadow: 0 .35cqh 0 #3a2908, 0 .7cqh 2cqh rgba(0, 0, 0, .95), 0 0 .1cqh #000; }
-    /* 名前を真鍮に刻印できたときは、画面上の文字は見せない（読み上げ用に残す） */
-    #displayStage .ov .champ .nameplate.carved .nm { color: transparent; text-shadow: none; }
-    /* 厚い板の側面と、床へ落ちる重い影 */
-    #displayStage .ov .champ .plate-bg { box-shadow: .25cqh .55cqh 0 #0d0905, .45cqh 1cqh 0 #060403, 0 4cqh 7cqh 1.5cqh rgba(0, 0, 0, .9); }
-    #displayStage .ov .champ .label.real { filter: drop-shadow(.2cqh .45cqh 0 #080604) drop-shadow(0 1.4cqh 1.6cqh rgba(0, 0, 0, .85)); }
     /* 白熱灯のスポット：中央だけを琥珀色に照らし、周りは焦げ茶〜黒へ深く落とす */
     #displayStage .ov-light.champ-light { background:
         radial-gradient(ellipse 30% 50% at 50% 50%, rgba(255, 168, 70, .13), rgba(255, 140, 40, .05) 50%, rgba(0, 0, 0, 0) 75%),
@@ -809,7 +804,7 @@
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
       <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (34)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (35)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
@@ -2314,9 +2309,11 @@
                 const q = fbm(x * .02, y * .02, 21 + sd, 4);
                 ar = .085 + .045 * q; ag = .082 + .042 * q; ab = .08 + .04 * q; ro = .64; pr = .13; pg = .07; pb = .035;
               } else { ar = .42; ag = .42; ab = .43; ro = .46; }
-              const dk = .5 + .5 * ao; ar *= dk; ag *= dk; ab *= dk;
-              ar += edge * .06; ag += edge * .045; ab += edge * .025;            // 擦れて少しだけ明るい角（光らせすぎない）
-              const sc = scr * .4; ar *= 1 + sc; ag *= 1 + sc; ab *= 1 + sc; ro -= scr * .06;   // 細かな擦り傷
+              const cn = !!opt.clean;                                              // clean：優勝プレート（版33までの見た目のまま）
+              const dk = cn ? .55 + .45 * ao : .5 + .5 * ao; ar *= dk; ag *= dk; ab *= dk;
+              const eg = cn ? 1 : .6; ar += edge * .1 * eg; ag += edge * .075 * eg; ab += edge * .045 * eg;   // 擦れて明るくなった角（ふだんは控えめ）
+              const sc = scr * (cn ? .55 : .4); ar *= 1 + sc; ag *= 1 + sc; ab *= 1 + sc; ro -= scr * (cn ? .1 : .06);   // 細かな擦り傷
+              if (!opt.clean) {
               // 経年の汚れ：鋳肌のザラつき、くぼみや継ぎ目にたまった煤、ところどころの油じみ
               const gn = (hash(px, py, 11) - .5) * .22 + (vn(x * .8, y * .8, sd + 40) - .5) * .2;
               ar *= 1 + gn; ag *= 1 + gn; ab *= 1 + gn;
@@ -2326,6 +2323,7 @@
               const ofb = fbm(x * .02 + 3, y * .026, sd + 80, 4), oil = sst(.64, .68, ofb), oilRim = oil * (1 - sst(.68, .74, ofb));
               ar *= 1 - oil * .16 - oilRim * .12; ag *= 1 - oil * .19 - oilRim * .14; ab *= 1 - oil * .24 - oilRim * .16;
               ro = Math.min(.95, ro + .06);                                        // 古い真鍮らしい鈍い反射
+              }
             } else {
               metal = 0;
               if (m === MAT.GRANITE) {                                           // 無研磨でざらつきのある濃い花崗岩
@@ -2578,7 +2576,7 @@
       }
       // 表示モードに入った後、背景→優勝演出の順に少しずつ描いておく
       function prebuildStages(done) {
-        const name = !stages.back.res ? 'back' : !stages.champ.res ? 'champ' : null; if (!name) { if (!SPRITES) try { SPRITES = makeSprites(5); } catch (e) {} return; }
+        const name = !stages.back.res ? 'back' : !stages.champ.res ? 'champ' : null; if (!name) return;
         const s = stages[name]; if (!s.jobs) s.jobs = makeStageJobs(s.spec, s);
         try { s.jobs.shift()(); } catch (e) { s.jobs = null; return; }
         if (s.res && name === 'back' && done) done();
@@ -2646,252 +2644,179 @@
         if (!stBg || stBg.firstChild || !stages.back.res) return;
         stBg.appendChild(stageEl('back')); requestAnimationFrame(() => stBg.classList.add('ready'));
       }
-      // 優勝プレート：黒鉄の台枠に、厚い真鍮の銘板をボルトとリベットで留める。名前は真鍮に深く打ち込んだ刻印（実寸の画素で描く）
-      // text：{ chars, cx, top, adv, font }（プレート左上からの画素位置）。刻印できたら true を返す
-      function plateCanvas(wPx, hPx, framePx, text) {
+      // 優勝プレート：ヘアライン仕上げの真鍮板を花崗岩の枠にはめ込み、四隅をねじで留める（実寸の画素で描く）
+      function plateCanvas(wPx, hPx, framePx) {
         const k = 1, F = framePx, W = Math.round(wPx + F * 2), H = Math.round(hPx + F * 2), M = PR.MAT;
         const b = PR.buf(W, H, 0, 0, k), u = Math.min(wPx, hPx) / 100;
-        const iron = { m: M.IRON, t: 0, p: .4, s: 89 }, brassO = { m: M.BRASS, t: 2, p: .3, s: 91 };
-        PR.box(b, 0, 0, W, H, 0, F * .55, F * .3, iron);                                   // 黒鉄の台枠
-        const zT = F * .55, th = u * 7, bev = u * 3.2;                                    // 厚い真鍮板：広い面取りで縁が光を受ける
-        PR.box(b, F - u * 1.2, F - u * 1.2, W - F + u * 1.2, H - F + u * 1.2, zT - u * 1.5, th, bev, brassO);
+        PR.box(b, 0, 0, W, H, 0, F * .5, F * .35, { m: M.GRANITE });
+        PR.box(b, F - u * 1.6, F - u * 1.6, W - F + u * 1.6, H - F + u * 1.6, F * .5 - u * 2.4, u * 1.4, u * .6, { m: M.BRASS, t: 1, p: .3, s: 90 });
+        PR.box(b, F, F, W - F, H - F, F * .5 - u * 1.4, u * 2.2, u * 1.4, { m: M.BRASS, t: 2, p: .12, s: 91 });
         PR.each(b, F, F, W - F, H - F, (x, y, i) => { if (b.M[i] === M.BRASS) { b.U[i] = x * 1.4 / Math.max(1, u * .6); b.V[i] = y; b.D[i] = 0; } });
-        const zTop = zT - u * 1.5 + th;
-        // 台枠のリベット
-        const rvI = (x, y) => PR.screw(b, x, y, Math.max(2, F * .16), zT, 0, Object.assign({}, iron, { slot: false, t: 1 }));
-        for (let x = F * .5; x < W; x += Math.max(F * 1.4, 10)) { rvI(x, F * .5); rvI(x, H - F * .5); }
-        for (let y = F * 1.9; y < H - F; y += Math.max(F * 1.4, 10)) { rvI(F * .5, y); rvI(W - F * .5, y); }
-        // 銘板の縁に沿って刻んだ細い溝と、上下の縁のリベット列
-        PR.engrave(b, (g) => { g.lineWidth = Math.max(1, u * .55); g.strokeRect(F + u * 8, F + u * 8, wPx - u * 16, hPx - u * 16); }, u * .9, null);
-        const rv = (x, y) => PR.screw(b, x, y, u * 1.5, zTop - u * .3, 0, { m: M.BRASS, t: 1, p: .35, s: 92, slot: false });
-        const n = Math.max(2, Math.round((wPx - u * 30) / (u * 13)));
-        for (let j = 0; j <= n; j++) { const x = F + u * 15 + (wPx - u * 30) * j / n; rv(x, F + u * 4.2); rv(x, H - F - u * 4.2); }
-        // 四隅の六角ボルト（座金つき）
-        const si = u * 7.2, hr = u * 3.6;
-        [[F + si, F + si], [W - F - si, F + si], [F + si, H - F - si], [W - F - si, H - F - si]].forEach(([cx, cy], j) => {
-          PR.ring(b, cx, cy, 0, hr * 1.45, zTop - u * .2, u * .9, { m: M.STEEL, t: 1, p: .3, s: 93 }, false);
-          const a0 = .3 + j * .7, ca = Math.cos(a0), sa = Math.sin(a0), z0 = zTop + u * .7, hh = u * 2.6, bv = u * .9;
-          PR.each(b, cx - hr * 1.2, cy - hr * 1.2, cx + hr * 1.2, cy + hr * 1.2, (x, y, i) => {
-            const dx = x - cx, dy = y - cy, rx = Math.abs(dx * ca + dy * sa), ry = Math.abs(-dx * sa + dy * ca);
-            const e = hr - Math.max(ry, rx * .866 + ry * .5); if (e < -1) return;
-            const r = Math.hypot(dx, dy);
-            PR.put(b, i, PR.cl(e + .5), z0 + hh * PR.sst(0, bv, e) - u * .25 * PR.sst(hr * .5, hr * .9, r), { m: M.STEEL, t: 1, p: .45, s: 94 }, r, Math.atan2(dy, dx) * r, Math.atan2(dy, dx));
-          });
-        });
-        // 名前の刻印：深く打ち込み、底は煤で暗くなる
-        let carved = false;
-        if (text && text.chars.length) {
-          PR.engrave(b, (g) => {
-            g.font = text.font; g.textAlign = 'center'; g.textBaseline = 'middle';
-            text.chars.forEach((ch, j) => g.fillText(ch, F + text.cx, F + text.top + (j + .5) * text.adv));
-          }, u * 3.2, null);
-          carved = true;
-        }
-        const c = PR.toCanvas(b, PR.shade(b, { shadow: true, exposure: 1.02, warm: .8, pool: [W * .5, H * .38, W * .9, H * .75, .45], cam: [W / 2, H * .45, H * 2.4] }));
-        c._carved = carved; return c;
+        const sr = u * 3.2, si = u * 6.5;
+        [[F + si, F + si], [W - F - si, F + si], [F + si, H - F - si], [W - F - si, H - F - si]].forEach(([x, y], j) => PR.screw(b, x, y, sr, F * .5 + u * 1.2, .5 + j * .9, { m: M.STEEL, t: 1 }));
+        return PR.toCanvas(b, PR.shade(b, { shadow: true, exposure: .82, clean: true, pool: [W * .4, H * .2, W * 1.4, H * 1.1, .5], cam: [W / 2, H * .45, H * 2.4] }));
       }
-      // 「優勝」の文字：黒鉄の銘板から浮き彫りにした真鍮の文字（文字の影が板に落ちる）
+      // 「優勝」の文字：鋳物の真鍮文字（面取りの陰影つき）
       function letterCanvas(text, fontPx, family) {
-        const m = document.createElement('canvas').getContext('2d');
+        const pad = Math.ceil(fontPx * .15), m = document.createElement('canvas').getContext('2d');
         m.font = `900 ${fontPx}px ${family}`; const tw = Math.ceil(m.measureText(text).width);
-        const padX = Math.ceil(fontPx * .5), padY = Math.ceil(fontPx * .28);
-        const W = tw + padX * 2, H = Math.ceil(fontPx * 1.2) + padY * 2, b = PR.buf(W, H, 0, 0, 1), M = PR.MAT;
+        const W = tw + pad * 2, H = Math.ceil(fontPx * 1.3) + pad * 2, b = PR.buf(W, H, 0, 0, 1), M = PR.MAT;
         const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-        g.font = m.font; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(text, padX, H / 2);
+        g.font = m.font; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(text, pad, H / 2);
         const a = g.getImageData(0, 0, W, H).data, mask = new Float32Array(W * H);
         for (let i = 0; i < W * H; i++) mask[i] = a[i * 4 + 3] / 255;
-        let hgt = mask; const rr = Math.max(1, Math.round(fontPx * .03));
+        // 面取り：マスクをぼかして高さにする
+        let hgt = mask; const rr = Math.max(1, Math.round(fontPx * .025));
         const blur = (s) => { const o = new Float32Array(W * H), t = new Float32Array(W * H);
           for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0; for (let d = -rr; d <= rr; d++) v += s[y * W + Math.min(W - 1, Math.max(0, x + d))]; t[y * W + x] = v / (2 * rr + 1); }
           for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0; for (let d = -rr; d <= rr; d++) v += t[Math.min(H - 1, Math.max(0, y + d)) * W + x]; o[y * W + x] = v / (2 * rr + 1); }
           return o; };
         hgt = blur(blur(hgt));
-        const rim = fontPx * .14, zF = fontPx * .06;
-        PR.box(b, 0, 0, W, H, 0, fontPx * .16, fontPx * .07, { m: M.BRONZE, t: 2, p: .5, s: 96 });               // 縁：ブロンズ
-        PR.box(b, rim, rim, W - rim, H - rim, zF, .01, .01, { m: M.IRON, t: 0, p: .45, s: 97 });                 // 一段下がった黒鉄の地
-        [[rim * .5, rim * .5], [W - rim * .5, rim * .5], [rim * .5, H - rim * .5], [W - rim * .5, H - rim * .5]].forEach(([x, y]) =>
-          PR.screw(b, x, y, rim * .32, fontPx * .14, 0, { m: M.BRASS, t: 1, p: .4, s: 98, slot: false }));
-        for (let i = 0; i < W * H; i++) if (mask[i] > .02 && b.A[i] > .5) {
-          const px = i % W, py = (i / W) | 0; if (px < rim || px > W - rim || py < rim || py > H - rim) continue;
-          b.H[i] = zF + Math.sqrt(hgt[i]) * fontPx * .13; if (mask[i] > .35) { b.M[i] = M.BRASS; b.T[i] = 2; b.P[i] = .25; b.S[i] = 95; b.U[i] = px * .8; b.V[i] = py; b.D[i] = 0; }
-        }
-        return PR.toCanvas(b, PR.shade(b, { shadow: true, exposure: 1.1, warm: .8, pool: [W * .5, H * .7, W * .8, H * 2.2, .55], cam: [W / 2, H * 3, W * 1.6] }));
+        for (let i = 0; i < W * H; i++) if (mask[i] > 0) { b.A[i] = mask[i]; b.M[i] = M.BRASS; b.T[i] = 2; b.P[i] = .2; b.S[i] = 95; b.H[i] = Math.sqrt(hgt[i]) * fontPx * .09; b.U[i] = (i % W) * .8; b.V[i] = Math.floor(i / W); b.D[i] = 0; }
+        return PR.toCanvas(b, PR.shade(b, { shadow: false, exposure: 1.05, clean: true, pool: [W * .3, -H, W * 2, H * 4, .6], grain: 0, cam: [W / 2, H * 3, W * 1.6] }));
       }
 
       // ---- 蒸気（canvas） ----
-      // ノイズで縁を崩した湯気の形。明るさ別に色を付けた版を用意し、照明の当たり方で使い分ける
-      const STEAM_TONES = [[34, 28, 22], [70, 58, 46], [128, 104, 80], [196, 158, 112], [246, 206, 150], [255, 236, 206]];
-      function makeSprites(n) {
-        const S = 128, out = [];
-        for (let k = 0; k < n; k++) {
-          const a = document.createElement('canvas'); a.width = a.height = S; const g = a.getContext('2d'), img = g.createImageData(S, S), d = img.data;
-          for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-            const dx = (x - S / 2) / (S / 2), dy = (y - S / 2) / (S / 2), r = Math.hypot(dx, dy);
-            const nz = PR.fbm(x * .045 + k * 17, y * .045 - k * 9, 300 + k, 5), w = PR.fbm(x * .11 + k * 5, y * .11, 340 + k, 3);
-            let al = Math.max(0, 1 - r * (1.05 + (1 - nz) * .55)) * (.35 + 1.1 * PR.sst(.3, .75, nz)) * (.8 + .4 * w);
-            al = Math.min(1, al * al * 1.6);
-            d[(y * S + x) * 4 + 3] = al * 255;
-          }
-          g.putImageData(img, 0, 0);
-          out.push(STEAM_TONES.map(([r, gg, b]) => { const c = document.createElement('canvas'); c.width = c.height = S; const cg = c.getContext('2d');
-            cg.drawImage(a, 0, 0); cg.globalCompositeOperation = 'source-in'; cg.fillStyle = `rgb(${r},${gg},${b})`; cg.fillRect(0, 0, S, S); return c; }));
+      function makeSprite(seed) {
+        const s = 160, c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d');
+        let sd = seed * 9301 + 49297; const rn = () => { sd = (sd * 9301 + 49297) % 233280; return sd / 233280; };
+        for (let i = 0; i < 16; i++) {
+          const x = s / 2 + (rn() - .5) * s * .46, y = s / 2 + (rn() - .5) * s * .46, r = s * (.13 + rn() * .2);
+          const gr = g.createRadialGradient(x, y, 0, x, y, r);
+          gr.addColorStop(0, 'rgba(250,246,238,.9)'); gr.addColorStop(.55, 'rgba(238,232,222,.38)'); gr.addColorStop(1, 'rgba(232,226,216,0)');
+          g.fillStyle = gr; g.fillRect(0, 0, s, s);
         }
-        return out;
+        g.globalCompositeOperation = 'destination-in';
+        const m = g.createRadialGradient(s / 2, s / 2, s * .12, s / 2, s / 2, s / 2);
+        m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = m; g.fillRect(0, 0, s, s);
+        return c;
       }
-      let SPRITES = null;
-      let steamRaf = 0, steamRO = null;
-      function stopSteam() { if (steamRaf) cancelAnimationFrame(steamRaf); steamRaf = 0; if (mechRaf) cancelAnimationFrame(mechRaf); mechRaf = 0; if (steamRO) { steamRO.disconnect(); steamRO = null; } }
-      // 高圧の蒸気：ノズルの先から細く鋭い噴流が出て、すぐに膨らみながら乱れて消える。噴き出す瞬間には赤い火花と熱い閃光
-      function startSteam(box, back, front, sparkC) {
+      let steamRaf = 0, steamRO = null, sparkRaf = 0;
+      function stopSteam() { if (steamRaf) cancelAnimationFrame(steamRaf); steamRaf = 0; if (mechRaf) cancelAnimationFrame(mechRaf); mechRaf = 0; if (sparkRaf) cancelAnimationFrame(sparkRaf); sparkRaf = 0; if (steamRO) { steamRO.disconnect(); steamRO = null; } }
+      function startSteam(box, back, front) {
         stopSteam();
-        const dpr = .5, sdpr = Math.min(1, window.devicePixelRatio || 1);   // 湯気は半分の解像度、火花はくっきり
+        const dpr = .5;   // 蒸気はやわらかいので半分の解像度で描き、負荷を抑える
         let W = 0, H = 0, u = 1, sc = 1, ox = 0, oy = 0;
-        const bg = back.getContext('2d'), fg = front.getContext('2d'), kg = sparkC ? sparkC.getContext('2d') : null;
+        const bg = back.getContext('2d'), fg = front.getContext('2d');
         const resize = () => {
           W = box.clientWidth; H = box.clientHeight; u = H / 900;
           [back, front].forEach(c => { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); });
           bg.setTransform(dpr, 0, 0, dpr, 0, 0); fg.setTransform(dpr, 0, 0, dpr, 0, 0);
-          if (kg) { sparkC.width = Math.round(W * sdpr); sparkC.height = Math.round(H * sdpr); kg.setTransform(sdpr, 0, 0, sdpr, 0, 0); }
           sc = Math.max(W / SCENE_W, H / SCENE_H); ox = (W - SCENE_W * sc) / 2; oy = (H - SCENE_H * sc) / 2;
         };
         resize();
         if (window.ResizeObserver) { steamRO = new ResizeObserver(resize); steamRO.observe(box); }
         const map = (x, y) => [ox + x * sc, oy + y * sc];
-        if (!SPRITES) SPRITES = makeSprites(5);
-        const parts = [], sparks = [], flashes = [], rnd = Math.random;
+        const sprites = [makeSprite(1), makeSprite(2), makeSprite(3), makeSprite(4)];
+        const parts = [], rnd = Math.random;
         let last = performance.now(), t = 0;
-        // 各ノズルの噴射：着地の瞬間に一斉に、その後は間をおいて不規則に。合間は細いリーク
-        const src = NOZZLES.map((n, i) => ({ n, acc: 0, next: .73 + i * .05, burst: -9, pow: 1 }));
+        const src = NOZZLES.map((n, i) => ({ n, acc: 0, ph: i * 1.3 }));
         let swirlAcc = 0, mistAcc = 0, leakAcc = 0, impact = false;
-        const leaks = [[228, 470], [1372, 470]];
-        const spawn = (o) => { if (parts.length < 1500) parts.push(Object.assign({ age: 0, sq: 1, rot: rnd() * 6.28, vr: (rnd() - .5) * 1.2, spr: (rnd() * SPRITES.length) | 0, seed: rnd() * 100 }, o)); };
-        // 照明：中央の白熱灯（プレートの上）と、噴射の閃光
-        const lightAt = (x, y) => {
-          const cx = W / 2, cy = oy + 470 * sc, dx = (x - cx) / (560 * u), dy = (y - cy) / (420 * u);
-          let L = .1 + .95 * Math.exp(-(dx * dx + dy * dy));
-          for (const f of flashes) { const q = Math.hypot(x - f.x, y - f.y) / (f.r * u); L += f.i * Math.exp(-q * q); }
-          return L;
-        };
-        function fire(sr, pow) {
-          sr.burst = t; sr.pow = pow;
-          const [px, py] = map(sr.n.x, sr.n.y), a0 = sr.n.ang;
-          flashes.push({ x: px + Math.cos(a0) * 20 * u, y: py + Math.sin(a0) * 20 * u, r: 260, i: 1.3 * pow, born: t, life: .45 });
-          const ns = Math.round(26 + 34 * pow);
-          for (let j = 0; j < ns; j++) {
-            const a = a0 + (rnd() - .5) * .9, sp = (400 + rnd() * 900) * u;
-            sparks.push({ x: px, y: py, px, py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rnd() * 260 * u, age: 0, life: .35 + rnd() * .9, w: .8 + rnd() * 1.6 });
-          }
-        }
+        const leaks = [[228, 470], [1372, 470]];   // バルブの継ぎ目から漏れる細い蒸気
+        const spawn = (o) => { if (parts.length < 1200) parts.push(Object.assign({ age: 0, sq: 1, rot: rnd() * 6.28, vr: (rnd() - .5) * 1.4, spr: (rnd() * 4) | 0, seed: rnd() * 100 }, o)); };
         function emit(dt) {
+          const burst = t < 1.4 ? 2.2 : 1;
           if (!impact && t > .73) {                             // プレートの着地：足もとから重い蒸気が横へ噴き出す
             impact = true; const fy = oy + 770 * sc;
-            for (let j = 0; j < 40; j++) { const s = j % 2 ? 1 : -1, sp = (420 + rnd() * 700) * u;
-              spawn({ kind: 'puff', layer: rnd() < .5 ? 1 : 0, sq: .5, x: W / 2 + s * rnd() * 120 * u, y: fy - rnd() * 30 * u, vx: s * sp, vy: -(20 + rnd() * 90) * u, r: (40 + rnd() * 40) * u, gr: (90 + rnd() * 60) * u, life: 2 + rnd() * 1.6, a: .34 + rnd() * .15, vr: 0, rot: 0 }); }
+            for (let j = 0; j < 46; j++) { const s = j % 2 ? 1 : -1, sp = (380 + rnd() * 620) * u;
+              spawn({ kind: 'puff', layer: rnd() < .5 ? 1 : 0, sq: .5, x: W / 2 + s * rnd() * 120 * u, y: fy - rnd() * 30 * u, vx: s * sp, vy: -(20 + rnd() * 90) * u, r: (40 + rnd() * 40) * u, gr: (70 + rnd() * 50) * u, life: 2.2 + rnd() * 1.6, a: .3 + rnd() * .15, vr: 0, rot: 0 }); }
           }
           src.forEach(sr => {
-            if (t >= sr.next) { fire(sr, sr.next < 1 ? 1.25 : .55 + rnd() * .5); sr.next = t + 2.4 + rnd() * 3.2; }
-            const since = t - sr.burst;
-            // 噴射の強さ：立ち上がりは一瞬、1秒ほど全開で、そのあと弁が閉じて弱まる
-            const press = since < 0 || since > 2.6 ? 0 : since < .06 ? since / .06 : since < 1.4 ? 1 : 1 - (since - 1.4) / 1.2;
-            const p = press * sr.pow, [px, py] = map(sr.n.x, sr.n.y); sr.p = p;
-            sr.acc += dt * (6 + 150 * p);
+            const press = .62 + .38 * Math.pow(Math.sin(t * 1.15 + sr.ph), 2);       // 圧力の脈動
+            sr.acc += dt * 92 * press * burst;
             const k = Math.floor(sr.acc); sr.acc -= k;
-            for (let j = 0; j < k; j++) {
-              const lag = dt * (k - j - .5) / k, core = rnd() < .45 && p > .2;
-              const a = sr.n.ang + (rnd() - .5) * (core ? .06 : .16 + .1 * (1 - p)), sp = (core ? 2100 + rnd() * 500 : 900 + rnd() * 900) * u * (.35 + .65 * p);
-              spawn({ kind: core ? 'core' : 'jet', layer: 0, age: lag, x: px + Math.cos(a) * (4 * u + sp * lag), y: py + Math.sin(a) * (4 * u + sp * lag), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-                r: (core ? 7 + rnd() * 4 : 10 + rnd() * 8) * u, gr: (core ? 120 + rnd() * 60 : 150 + rnd() * 110) * u, life: core ? .32 + rnd() * .2 : 1 + rnd() * 1,
-                a: core ? .45 + .2 * p : .22 + rnd() * .16, hot: 1 });
+            const [px, py] = map(sr.n.x, sr.n.y);
+            for (let j = 0; j < k; j++) {                                              // フレーム内で時間をずらして出し、噴流を途切れさせない
+              const lag = dt * (k - j - .5) / k, a = sr.n.ang + (rnd() - .5) * .13, sp = (1300 + rnd() * 520) * u;
+              spawn({ kind: 'jet', layer: 0, age: lag, x: px + Math.cos(a) * (6 * u + sp * lag), y: py + Math.sin(a) * (6 * u + sp * lag), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+                r: (11 + rnd() * 6) * u, gr: (40 + rnd() * 34) * u, life: .9 + rnd() * .7, a: .5 + rnd() * .22 });
             }
           });
-          swirlAcc += dt * 9;                                   // プレートのまわりを漂う湯気（薄く）
+          swirlAcc += dt * 26;                                  // 中央の渦（濃い水蒸気）
           while (swirlAcc >= 1) {
-            swirlAcc -= 1; const ang = rnd() * 6.28, d = (220 + rnd() * 260) * u, cx = W / 2, cy = oy + CENTER[1] * sc;
-            spawn({ kind: 'swirl', layer: rnd() < .3 ? 1 : 0, x: cx + Math.cos(ang) * d, y: cy + Math.sin(ang) * d, vx: -Math.sin(ang) * 60 * u, vy: Math.cos(ang) * 60 * u - 20 * u, r: (50 + rnd() * 40) * u, gr: (30 + rnd() * 20) * u, life: 4 + rnd() * 3, a: .13 });
+            swirlAcc -= 1; const ang = rnd() * 6.28, d = (130 + rnd() * 250) * u, cx = W / 2, cy = oy + CENTER[1] * sc;
+            const front_ = rnd() < .4;
+            spawn({ kind: 'swirl', layer: front_ ? 1 : 0, x: cx + Math.cos(ang) * d, y: cy + Math.sin(ang) * d, vx: -Math.sin(ang) * 150 * u, vy: Math.cos(ang) * 150 * u, r: (40 + rnd() * 30) * u, gr: (24 + rnd() * 18) * u, life: 3.4 + rnd() * 2.4, a: front_ ? .12 : .26 });
           }
-          mistAcc += dt * 5;                                    // 床を這う薄い霧
+          mistAcc += dt * 6;                                    // 床に広がる薄い霧
           while (mistAcc >= 1) {
             mistAcc -= 1;
-            spawn({ kind: 'mist', layer: 1, sq: .34, x: rnd() * W, y: H * (.88 + rnd() * .1), vx: (rnd() - .5) * 44 * u, vy: -(1 + rnd() * 4) * u, r: (150 + rnd() * 130) * u, gr: (20 + rnd() * 16) * u, life: 8 + rnd() * 4, a: .1 + rnd() * .05, vr: 0, rot: 0 });
+            spawn({ kind: 'mist', layer: 1, sq: .34, x: rnd() * W, y: H * (.88 + rnd() * .1), vx: (rnd() - .5) * 44 * u, vy: -(1 + rnd() * 4) * u, r: (150 + rnd() * 130) * u, gr: (20 + rnd() * 16) * u, life: 8 + rnd() * 4, a: .09 + rnd() * .05, vr: 0, rot: 0 });
           }
-          leakAcc += dt * 7;                                    // 継ぎ目から漏れる細い蒸気
+          leakAcc += dt * 8;                                    // 継ぎ目から漏れる細い蒸気
           while (leakAcc >= 1) {
             leakAcc -= 1; const l = leaks[(rnd() * leaks.length) | 0], [px, py] = map(l[0], l[1]);
-            spawn({ kind: 'leak', layer: 0, x: px, y: py, vx: (rnd() - .5) * 26 * u, vy: -(60 + rnd() * 60) * u, r: (5 + rnd() * 4) * u, gr: (26 + rnd() * 14) * u, life: 1.6 + rnd() * 1.2, a: .3 });
+            spawn({ kind: 'leak', layer: 0, x: px, y: py, vx: (rnd() - .5) * 26 * u, vy: -(40 + rnd() * 50) * u, r: (8 + rnd() * 6) * u, gr: (22 + rnd() * 14) * u, life: 1.8 + rnd() * 1.2, a: .28 });
           }
         }
         function step(dt) {
+          const cx = W / 2, cy = oy + CENTER[1] * sc, R = 560 * u;
           for (let i = parts.length - 1; i >= 0; i--) {
             const p = parts[i]; p.age += dt;
             if (p.age >= p.life) { parts.splice(i, 1); continue; }
-            const k = p.kind === 'core' ? 2.2 : p.kind === 'jet' ? 2.6 : p.kind === 'swirl' ? .5 : p.kind === 'mist' ? .15 : p.kind === 'puff' ? 2.2 : .9;
+            const k = p.kind === 'jet' ? 1.75 : p.kind === 'swirl' ? .45 : p.kind === 'mist' ? .15 : p.kind === 'puff' ? 2.2 : .8;
             const dr = Math.exp(-k * dt); p.vx *= dr; p.vy *= dr;
-            // 乱流：速く動くほど細かく、遅くなるほど大きくうねる
-            const sp = Math.hypot(p.vx, p.vy), tf = p.kind === 'core' ? 0 : (60 + Math.min(260, sp * .25)) * u;
-            const ax = (Math.sin(p.y * .021 + t * 3.1 + p.seed) * Math.cos(p.x * .017 - t * 2.3 + p.seed * 1.7) + .5 * Math.sin(p.y * .05 - t * 5 + p.seed * 3)) * tf;
-            const ay = (Math.cos(p.x * .019 + t * 2.7 + p.seed * .7) * Math.sin(p.y * .015 - t * 1.9) + .5 * Math.cos(p.x * .047 + t * 4.4 + p.seed)) * tf;
-            p.vx += ax * dt; p.vy += (ay - (p.kind === 'mist' || p.kind === 'puff' ? 0 : 34 * u)) * dt;   // 熱い蒸気はゆっくり昇る
-            p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
-            if (p.hot) p.hot = Math.max(0, p.hot - dt * 2.2);
+            let ax = Math.sin(p.y * .011 + t * 1.6 + p.seed) * Math.cos(p.x * .008 - t * 1.1 + p.seed * 1.7) * 130 * u;
+            let ay = Math.cos(p.x * .01 + t * 1.2 + p.seed * .7) * Math.sin(p.y * .009 - t * .8) * 130 * u;
+            if (p.kind !== 'mist' && p.kind !== 'puff') {
+              const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) || 1;
+              if (d < R) { const fo = 1 - d / R, S = (p.kind === 'swirl' ? 760 : 560) * u; ax += (-dy / d) * S * fo - (dx / d) * 120 * u * fo; ay += (dx / d) * S * fo - (dy / d) * 120 * u * fo; }
+              if (p.kind !== 'jet') ay -= 26 * u;
+            }
+            p.vx += ax * dt; p.vy += ay * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
           }
-          for (let i = sparks.length - 1; i >= 0; i--) {
-            const s = sparks[i]; s.age += dt; if (s.age >= s.life) { sparks.splice(i, 1); continue; }
-            s.px = s.x; s.py = s.y; const dr = Math.exp(-1.6 * dt); s.vx *= dr; s.vy = s.vy * dr + 1400 * u * dt;
-            s.x += s.vx * dt; s.y += s.vy * dt;
-          }
-          for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i], q = (t - f.born) / f.life; if (q >= 1) { flashes.splice(i, 1); continue; } f.i0 = f.i0 || f.i; f.i = f.i0 * Math.pow(1 - q, 2); }
         }
         function draw() {
           bg.clearRect(0, 0, W, H); fg.clearRect(0, 0, W, H);
           for (const p of parts) {
-            const q = p.age / p.life, env = q < .08 ? q / .08 : Math.pow(1 - (q - .08) / .92, 1.4);
-            // 膨張：噴き出した直後は細く、急に広がってから緩む
-            const r = p.r + p.gr * (p.kind === 'core' || p.kind === 'jet' ? Math.sqrt(p.age) * .9 : p.age), g = p.layer ? fg : bg;
-            const L = lightAt(p.x, p.y) + (p.hot || 0) * .5, tone = Math.max(0, Math.min(STEAM_TONES.length - 1, Math.round(L * 3.6)));
-            g.globalAlpha = Math.max(0, Math.min(1, p.a * env));
-            const sq = p.kind === 'core' ? .55 : p.sq;
-            g.save(); g.translate(p.x, p.y);
-            if (p.kind === 'core' || p.kind === 'jet') g.rotate(Math.atan2(p.vy, p.vx)); else if (p.rot) g.rotate(p.rot);
-            const stretch = p.kind === 'core' ? 2.6 : p.kind === 'jet' ? 1 + Math.min(.6, Math.hypot(p.vx, p.vy) / (2400 * u)) : 1;
-            g.drawImage(SPRITES[p.spr][tone], -r * stretch, -r * sq, r * 2 * stretch, r * 2 * sq); g.restore();
+            const q = p.age / p.life, env = q < .12 ? q / .12 : Math.pow(1 - (q - .12) / .88, 1.3);
+            const r = p.r + p.gr * p.age, g = p.layer ? fg : bg;
+            g.globalAlpha = Math.max(0, Math.min(1, p.a * env * .7));   // 中央の平面が見えるよう、蒸気は控えめに
+            g.save(); g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot); g.drawImage(sprites[p.spr], -r, -r * p.sq, r * 2, r * 2 * p.sq); g.restore();
           }
           bg.globalAlpha = 1; fg.globalAlpha = 1;
-          // 噴出口のすぐ先の、圧縮されたまっすぐな噴流（ちらつきながら細く伸び、先で崩れて湯気になる）
-          src.forEach(sr => {
-            if (!sr.p || sr.p < .03) return;
-            const [px, py] = map(sr.n.x, sr.n.y), a = sr.n.ang;
-            for (let l = 0; l < 4; l++) {
-              const len = (110 + 130 * sr.p) * u * (.7 + rnd() * .45), w0 = (5 + l * 2) * u, w1 = (22 + l * 16) * u * (.8 + rnd() * .4);
-              const tone = STEAM_TONES[Math.min(5, Math.round((lightAt(px, py) + .9) * 3))];
-              bg.save(); bg.translate(px, py); bg.rotate(a + (rnd() - .5) * .025);
-              const gr = bg.createLinearGradient(0, 0, len, 0);
-              gr.addColorStop(0, `rgba(${tone[0]},${tone[1]},${tone[2]},${(.38 * sr.p / (1 + l * .7)).toFixed(3)})`);
-              gr.addColorStop(.55, `rgba(${tone[0]},${tone[1]},${tone[2]},${(.14 * sr.p / (1 + l * .7)).toFixed(3)})`);
-              gr.addColorStop(1, `rgba(${tone[0]},${tone[1]},${tone[2]},0)`);
-              bg.fillStyle = gr; bg.beginPath(); bg.moveTo(0, -w0); bg.quadraticCurveTo(len * .5, -w1 * .7, len, -w1 * (.6 + rnd() * .4)); bg.lineTo(len, w1 * (.6 + rnd() * .4)); bg.quadraticCurveTo(len * .5, w1 * .7, 0, w0); bg.closePath(); bg.fill(); bg.restore();
-            }
-          });
-          if (!kg) return;
-          kg.clearRect(0, 0, W, H);
-          kg.globalCompositeOperation = 'lighter';
-          for (const f of flashes) {                            // ノズルの口の熱い閃光
-            const gr = kg.createRadialGradient(f.x, f.y, 0, f.x, f.y, 120 * u);
-            gr.addColorStop(0, `rgba(255,190,110,${(.55 * Math.min(1, f.i)).toFixed(3)})`); gr.addColorStop(.35, `rgba(220,90,30,${(.22 * Math.min(1, f.i)).toFixed(3)})`); gr.addColorStop(1, 'rgba(120,30,0,0)');
-            kg.fillStyle = gr; kg.fillRect(f.x - 120 * u, f.y - 120 * u, 240 * u, 240 * u);
-          }
-          kg.lineCap = 'round';
-          for (const s of sparks) {                             // 火花：白っぽい黄から橙、冷えて暗い赤へ
-            const q = s.age / s.life, hue = q < .25 ? [255, 236, 170] : q < .6 ? [255, 150, 50] : [200, 50, 20];
-            kg.strokeStyle = `rgba(${hue[0]},${hue[1]},${hue[2]},${(1 - q * q).toFixed(3)})`; kg.lineWidth = s.w * u * (1 - q * .5);
-            if (s.age < .02) continue; kg.beginPath(); kg.moveTo(s.px, s.py); kg.lineTo(s.x, s.y); kg.stroke();
-          }
-          kg.globalCompositeOperation = 'source-over';
         }
         function frame(now) {
           const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
           emit(dt); step(dt); draw(); steamRaf = requestAnimationFrame(frame);
         }
         steamRaf = requestAnimationFrame(frame);
+      }
+      // 噴出口の火花と閃光（湯気とは別の層）：着地の瞬間に一斉に、その後は数秒おきに不規則に
+      function startSparks(box, cv) {
+        const kg = cv.getContext('2d'), rnd = Math.random, dpr = Math.min(1, window.devicePixelRatio || 1);
+        let W = 0, H = 0, u = 1, sc = 1, ox = 0, oy = 0, last = performance.now(), t = 0;
+        const sparks = [], flashes = [], src = NOZZLES.map((n, i) => ({ n, next: .73 + i * .05 }));
+        const fit = () => { if (W === box.clientWidth && H === box.clientHeight) return; W = box.clientWidth; H = box.clientHeight; u = H / 900;
+          cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); kg.setTransform(dpr, 0, 0, dpr, 0, 0);
+          sc = Math.max(W / SCENE_W, H / SCENE_H); ox = (W - SCENE_W * sc) / 2; oy = (H - SCENE_H * sc) / 2; };
+        function fire(n, pow) {
+          const px = ox + n.x * sc, py = oy + n.y * sc, a0 = n.ang;
+          flashes.push({ x: px + Math.cos(a0) * 20 * u, y: py + Math.sin(a0) * 20 * u, i: 1.3 * pow, born: t, life: .45 });
+          for (let j = 0, ns = Math.round(26 + 34 * pow); j < ns; j++) {
+            const a = a0 + (rnd() - .5) * .9, sp = (400 + rnd() * 900) * u;
+            sparks.push({ x: px, y: py, px, py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rnd() * 260 * u, age: 0, life: .35 + rnd() * .9, w: .8 + rnd() * 1.6 });
+          }
+        }
+        function frame(now) {
+          const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; fit();
+          src.forEach(s => { if (t >= s.next) { fire(s.n, s.next < 1 ? 1.25 : .55 + rnd() * .5); s.next = t + 2.4 + rnd() * 3.2; } });
+          for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.age += dt; if (s.age >= s.life) { sparks.splice(i, 1); continue; }
+            s.px = s.x; s.py = s.y; const dr = Math.exp(-1.6 * dt); s.vx *= dr; s.vy = s.vy * dr + 1400 * u * dt; s.x += s.vx * dt; s.y += s.vy * dt; }
+          kg.clearRect(0, 0, W, H); kg.globalCompositeOperation = 'lighter';
+          for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i], q = (t - f.born) / f.life; if (q >= 1) { flashes.splice(i, 1); continue; }
+            const it = Math.min(1, f.i * (1 - q) * (1 - q)), gr = kg.createRadialGradient(f.x, f.y, 0, f.x, f.y, 120 * u);
+            gr.addColorStop(0, `rgba(255,190,110,${(.55 * it).toFixed(3)})`); gr.addColorStop(.35, `rgba(220,90,30,${(.22 * it).toFixed(3)})`); gr.addColorStop(1, 'rgba(120,30,0,0)');
+            kg.fillStyle = gr; kg.fillRect(f.x - 120 * u, f.y - 120 * u, 240 * u, 240 * u); }
+          kg.lineCap = 'round';
+          for (const s of sparks) { if (s.age < .02) continue;              // 火花：白っぽい黄から橙、冷えて暗い赤へ
+            const q = s.age / s.life, c = q < .25 ? '255,236,170' : q < .6 ? '255,150,50' : '200,50,20';
+            kg.strokeStyle = `rgba(${c},${(1 - q * q).toFixed(3)})`; kg.lineWidth = s.w * u * (1 - q * .5);
+            kg.beginPath(); kg.moveTo(s.px, s.py); kg.lineTo(s.x, s.y); kg.stroke(); }
+          kg.globalCompositeOperation = 'source-over';
+          sparkRaf = requestAnimationFrame(frame);
+        }
+        sparkRaf = requestAnimationFrame(frame);
       }
       // ---- 優勝演出 ----
       // 優勝プレートと「優勝」の文字を、実寸の画素で描いた真鍮・花崗岩の画像に差し替える
@@ -2900,16 +2825,7 @@
           const s = Math.min(2, window.devicePixelRatio || 1), np = c.querySelector('.nameplate'), lb = c.querySelector('.label');
           const w = np.offsetWidth, h = np.offsetHeight, F = Math.round(rootH * .024);
           if (w > 0 && h > 0) {
-            // 名前の位置と字の大きさを、表示中の文字から読み取って真鍮に刻む
-            let text = null; const nm = np.querySelector('.nm');
-            try {
-              const chars = Array.from(nm.textContent || ''), nr = nm.getBoundingClientRect(), pr = np.getBoundingClientRect(), ns = getComputedStyle(nm);
-              const fpx = parseFloat(ns.fontSize) || 20, sx = w / (pr.width || w);
-              if (chars.length && nr.height > 0) text = { chars, cx: (nr.left + nr.width / 2 - pr.left) * sx * s, top: (nr.top - pr.top) * sx * s,
-                adv: nr.height * sx * s / chars.length, font: `900 ${fpx * sx * s}px ${ns.fontFamily}` };
-            } catch (e) { text = null; }
-            const pc = plateCanvas(w * s, h * s, F * s, text); pc.className = 'plate-bg';
-            if (pc._carved) np.classList.add('carved');
+            const pc = plateCanvas(w * s, h * s, F * s); pc.className = 'plate-bg';
             Object.assign(pc.style, { left: -F + 'px', top: -F + 'px', width: (w + F * 2) + 'px', height: (h + F * 2) + 'px' });
             np.insertBefore(pc, np.firstChild); np.classList.add('real');
           }
@@ -2945,7 +2861,7 @@
         const dark = document.createElement('div'); dark.className = 'ov-dark'; overlay.appendChild(dark);
         overlay.classList.add('on'); champSeq = cur.seq; ovDismissed = null;
         overlay.querySelectorAll('.champ').forEach(c => dressChamp(c, H));
-        startSteam(overlay, scene.querySelector('.sm-back'), front, spark);
+        startSteam(overlay, scene.querySelector('.sm-back'), front); startSparks(overlay, spark);
         const stg = scene.querySelector('.ov-stage'); if (stg && stg._mech) startMech(stg._mech);
       }
       overlay.addEventListener('click', () => { ovDismissed = champSeq; removeOverlay(); });
