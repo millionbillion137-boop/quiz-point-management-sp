@@ -13,7 +13,7 @@ async function join(f,mode){
 const sc=f=>ev(f,"JSON.stringify(state.players.map(p=>p.score))");
 async function until(f,want){const t=Date.now();for(let i=0;i<100;i++){if(sc(f)===want)return (Date.now()-t)+'ms';await w(50);}return 'TIMEOUT got '+sc(f);}
 (async()=>{
-  L('room '+room);
+  L('room '+room);localStorage.clear();
   const a=document.getElementById('a'),b=document.getElementById('b');
   await join(a,true);await w(2500);await join(b,false);await w(2500);
   L('A: '+ev(a,"transport+' '+document.getElementById('syncStatus').textContent")+' | B: '+ev(b,"transport+' '+document.getElementById('syncStatus').textContent"));
