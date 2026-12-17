@@ -530,11 +530,18 @@
       --ptop: 25cqh;      /* 名前プレートの上端：ルール名との余白を詰め、プレートを長くする */
       --pbot: 9cqh;       /* 下の余白：背景の枠と銅管に重ならないように */
       --extra: 0cqh;      /* 歯車の下に誤答の✕が入るルールだけ加算 */
-      --ph: calc(100cqh - var(--pbot) - var(--ptop) - var(--uw) - var(--extra) - 4.1cqh);
+      --ph: calc(100cqh - var(--pbot) - var(--ptop) - var(--uw) - var(--extra) - 3.1cqh);
+      /* 微細なノイズ（鋳物・鉄板のざらつき）。SVGのfeTurbulenceで生成した黒い粒 */
+      --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
       font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", "Times New Roman", serif;
       color: var(--text); background: var(--base);
     }
-    #displayStage[data-rule="nomx"] { --ptop: 20.5cqh; --extra: calc(2.2cqh + var(--uw) * .26); }
+    #displayStage[data-rule="nomx"] { --ptop: 20.5cqh; --extra: calc(.4cqh + var(--uw) * .26); }
+    /* ｎ〇ｍ×はプレートが高い位置から始まるので、ルール名を少し上げ、リーチ／勝ち抜けの札を少し小さく・枠の上に掛けて、ルール名と重ならないようにする */
+    #displayStage[data-rule="nomx"] .st-top { top: 2.6cqh; height: 15.6cqh; }
+    #displayStage[data-rule="nomx"] .badge { bottom: -1.8cqh; }
+    #displayStage[data-rule="nomx"] .badge.reach { font-size: min(calc(var(--uw) * .27), 4.2cqh); }
+    #displayStage[data-rule="nomx"] .badge.win { font-size: min(calc(var(--uw) * .42), 5cqh); }
     /* 上部：ルール名（文字だけ） */
     #displayStage .st-top { position: absolute; left: 0; right: 0; top: 4.2cqh; height: 15cqh; display: flex; align-items: center; justify-content: center; z-index: 3; }
     #displayStage .st-title { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; column-gap: 2.6cqw; text-align: center; }
@@ -546,8 +553,9 @@
 
     #displayStage .st-row { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; justify-content: center; align-items: stretch; padding-top: calc(var(--ptop) - var(--slot) - var(--upad)); padding-bottom: var(--pbot); box-sizing: border-box; gap: calc(var(--cw) * .22); z-index: 2; }
     #displayStage .col { width: var(--uw); display: flex; flex-direction: column; align-items: center; }
-    #displayStage .slot { position: relative; flex: none; width: 100%; height: var(--slot); z-index: 6; }
-    #displayStage .unit { position: relative; flex: 1 1 auto; min-height: 0; width: var(--uw); padding: var(--upad) var(--upad); box-sizing: content-box; overflow: hidden; display: flex; flex-direction: column; gap: 2.2cqh; }
+    #displayStage .slot { position: relative; flex: none; width: 100%; height: var(--slot); z-index: 7; }
+    #displayStage .unit { position: relative; flex: 1 1 auto; min-height: 0; width: var(--uw); padding: var(--upad) var(--upad) calc(var(--upad) + .8cqh); box-sizing: content-box; overflow: hidden; display: flex; flex-direction: column; gap: .4cqh; }
+    /* 名前プレートと歯車の格納部の間は、石枠の内側と同じ .4cqh にそろえる（余白を均一に） */
     #displayStage .unit.slam { animation: slam .7s linear 1; animation-delay: 1.62s; }
     #displayStage .unit.slam.slow { animation: slam .9s linear 1; animation-delay: 2.92s; }
     @keyframes slam { 0%,100% { transform: translate(0,0); } 15% { transform: translate(-.5cqh,.7cqh); } 30% { transform: translate(.5cqh,-.4cqh); } 48% { transform: translate(-.3cqh,.3cqh); } 66% { transform: translate(.25cqh,-.15cqh); } }
@@ -560,16 +568,56 @@
     }
     #displayStage:not([data-rule="timerace"]) .col.won .nameplate { outline-color: var(--text); }   /* タイムレースでは白枠を出さない */
     #displayStage .col.reach .nameplate { outline-color: var(--accent); }
-    #displayStage .col.fail .nameplate { background: var(--line); }
+    #displayStage .col.fail .nameplate { background-color: var(--line); }
+    /* 真鍮の名札：四隅の鋲と、縁から少し内側に刻んだ細い線（文字の領域には入れない） */
+    #displayStage .unit .nameplate {
+      --rv: radial-gradient(circle at 42% 38%, #d9c491 0, #9c8150 .14cqh, #5d4a28 .3cqh, rgba(20, 14, 6, .55) .36cqh, transparent .44cqh);
+      background-color: var(--brass);
+      background-image: var(--rv), var(--rv), var(--rv), var(--rv),
+        linear-gradient(180deg, rgba(255, 246, 220, .1), rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0) 75%, rgba(50, 34, 10, .14)), var(--noise);
+      background-size: 1.1cqh 1.1cqh, 1.1cqh 1.1cqh, 1.1cqh 1.1cqh, 1.1cqh 1.1cqh, 100% 100%, 180px 180px;
+      background-position: .15cqh .15cqh, calc(100% - .15cqh) .15cqh, .15cqh calc(100% - .15cqh), calc(100% - .15cqh) calc(100% - .15cqh), 0 0, 0 0;
+      background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+      background-blend-mode: normal, normal, normal, normal, normal, soft-light;
+    }
+    #displayStage .unit .nameplate::before {
+      content: ""; position: absolute; inset: 1.6cqh; pointer-events: none;
+      border: .14cqh solid rgba(70, 52, 22, .42); box-shadow: 0 .14cqh 0 rgba(255, 245, 215, .22), inset 0 .14cqh 0 rgba(255, 245, 215, .16);
+    }
+    #displayStage .col.fail .nameplate::before { border-color: rgba(20, 22, 24, .35); }
     #displayStage .col.fail .nm { color: var(--muted); }
     #displayStage .stamp { position: absolute; left: 50%; top: 50%; display: none; white-space: nowrap; font-size: calc(var(--uw) * .3); font-weight: 900; letter-spacing: .12em; color: var(--accent); transform: translate(-50%,-50%) rotate(-14deg); background: var(--base); padding: .2em .5em; }
     #displayStage .col.fail .stamp { display: block; }
 
-    /* 得点プレート：フラットな歯車（真鍮のベタ塗り＋細い線）、中央は文字用の円 */
-    #displayStage .gearplate { position: relative; width: var(--uw); height: var(--uw); flex: none; transition: opacity .5s, transform .5s; }
-    #displayStage .gear { position: absolute; inset: 0; width: 100%; height: 100%; }
-    #displayStage .face { position: absolute; left: 50%; top: 50%; width: 60%; height: 60%; transform: translate(-50%,-50%); border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--base); }
-    #displayStage .num { transition: opacity .7s ease-out, transform .7s cubic-bezier(.2,1.25,.4,1); font-weight: 900; line-height: 1; font-size: calc(var(--uw) * .34 * var(--fs, 1)); color: var(--text); font-variant-numeric: tabular-nums; }
+    /* 得点の歯車：黒鉄の凹んだ格納部の中央に、スポーク付きの真鍮の歯車。下の二隅に噛み合う小歯車（軸ナット留め） */
+    #displayStage .gearplate { position: relative; width: var(--uw); height: var(--uw); flex: none; transition: opacity .5s, transform .5s;
+      background-color: #1c1b19;
+      background-image: radial-gradient(ellipse 80% 70% at 46% 38%, rgba(255, 244, 220, .06), rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, .35) 100%), var(--noise);
+      background-size: 100% 100%, 180px 180px;
+      box-shadow: inset 0 .55cqh 1.1cqh rgba(0, 0, 0, .75), inset 0 -.15cqh 0 rgba(255, 248, 230, .07), 0 .12cqh 0 rgba(255, 248, 230, .06); }
+    #displayStage .gearplate > svg { position: absolute; display: block; overflow: visible; }
+    #displayStage .bay { inset: 0; width: 100%; height: 100%; }
+    #displayStage .gw { position: absolute; inset: 0; filter: drop-shadow(0 .45cqh .45cqh rgba(0, 0, 0, .7)); }
+    #displayStage .gear { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+    #displayStage .pin { width: 26.67%; height: 26.67%; top: 71.33%; filter: drop-shadow(0 .3cqh .3cqh rgba(0, 0, 0, .7)); }
+    #displayStage .pin.l { left: 2%; } #displayStage .pin.r { left: 71.33%; }
+    /* 回転の土台：普段は止めておき、ホバー中か .is-active のときだけ大歯車と小歯車が噛み合ったまま回る（歯数比 32:8 = 周期比 4:1） */
+    #displayStage .pin .pr { transform-box: view-box; transform-origin: 0 0; }   /* viewBox の原点（＝歯車の中心）が回転の中心 */
+    #displayStage .gspin { transform-box: view-box; transform-origin: 0 0; animation: decoSpin 24s linear infinite paused; }
+    #displayStage .pin .gspin { animation-duration: 6s; animation-direction: reverse; }
+    #displayStage .gearplate:hover .gspin, #displayStage .gearplate.is-active .gspin { animation-play-state: running; }
+    #displayStage .gearplate::after { /* 動かない光：左上からの拡散光と右下の陰り（歯車が回っても光は回らない） */
+      content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light;
+      background: radial-gradient(ellipse 75% 70% at 30% 24%, rgba(255, 246, 225, .38), rgba(255, 246, 225, 0) 62%), linear-gradient(150deg, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .45)); }
+    /* 数字の円：真鍮の縁金と鋲で留めた暗い文字盤（読みやすさ優先で無地） */
+    #displayStage .face { position: absolute; left: 50%; top: 50%; width: 51%; height: 51%; transform: translate(-50%,-50%); border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 1;
+      background: radial-gradient(circle at 50% 42%, #23211f 0, #1a1917 62%, #121110 100%);
+      box-shadow: 0 0 0 calc(var(--uw) * .016) #8d7546, 0 0 0 calc(var(--uw) * .022) #4a3b1f, 0 calc(var(--uw) * .012) calc(var(--uw) * .03) calc(var(--uw) * .02) rgba(0, 0, 0, .55), inset 0 calc(var(--uw) * .012) calc(var(--uw) * .03) rgba(0, 0, 0, .8); }
+    #displayStage .face::before { /* 縁金の四つの鋲 */
+      --b: radial-gradient(circle at 40% 36%, #d8c38f 0, #8f764a 40%, #3e3018 80%, transparent 100%);
+      content: ""; position: absolute; inset: calc(var(--uw) * -.019); pointer-events: none; border-radius: 50%;
+      background: var(--b) 50% 0 / 4.4% 4.4% no-repeat, var(--b) 50% 100% / 4.4% 4.4% no-repeat, var(--b) 0 50% / 4.4% 4.4% no-repeat, var(--b) 100% 50% / 4.4% 4.4% no-repeat; }
+    #displayStage .num { transition: opacity .7s ease-out, transform .7s cubic-bezier(.2,1.25,.4,1); font-weight: 900; line-height: 1; font-size: calc(var(--uw) * .31 * var(--fs, 1)); color: var(--text); position: relative; font-variant-numeric: tabular-nums; }
     /* タイムレース：進行中は歯車だけを見せ、得点は伏せておく（セット終了で歯車が回って現れる） */
     #displayStage .col.sc-off .num { opacity: 0; transform: scale(.35); transition: opacity .35s, transform .35s; }
 
@@ -596,6 +644,19 @@
     /* 石の外枠：常に表示。シャッターは枠の内側にあり、上枠の裏から下りてくる */
     #displayStage .unit { --fw: 1.5cqh; }
     #displayStage .sframe { position: absolute; inset: 0 0 1.2cqh 0; z-index: 6; pointer-events: none; }
+    #displayStage .sframe { filter: drop-shadow(0 .5cqh .7cqh rgba(0, 0, 0, .55)); }
+    /* 石枠の四隅を押さえる真鍮のL字金具（鋲二つ）。枠の幅の中だけに収め、プレートには掛けない */
+    #displayStage .sframe .cl { position: absolute; width: 4.4cqh; height: 4.4cqh; z-index: 1;
+      --r: radial-gradient(circle at 40% 36%, #d2bd8a 0, #8e7448 .16cqh, #463718 .34cqh, rgba(0, 0, 0, .5) .42cqh, transparent .5cqh);
+      background: var(--r) calc(var(--fw) / 2 - .5cqh) 2.85cqh / 1cqh 1cqh no-repeat, var(--r) 2.85cqh calc(var(--fw) / 2 - .5cqh) / 1cqh 1cqh no-repeat,
+        linear-gradient(135deg, #8f774b, #6c5732 55%, #4b3c20), var(--noise);
+      background-blend-mode: normal, normal, normal, soft-light;
+      clip-path: polygon(0 0, 100% 0, 100% var(--fw), var(--fw) var(--fw), var(--fw) 100%, 0 100%);
+      box-shadow: inset .15cqh .15cqh 0 rgba(255, 240, 200, .25); }
+    #displayStage .sframe .cl.tl { left: 0; top: 0; }
+    #displayStage .sframe .cl.tr { right: 0; top: 0; transform: scaleX(-1); }
+    #displayStage .sframe .cl.bl { left: 0; bottom: 0; transform: scaleY(-1); }
+    #displayStage .sframe .cl.br { right: 0; bottom: 0; transform: scale(-1, -1); }
     #displayStage .sframe .ring {
       position: absolute; inset: 0; padding: var(--fw); box-sizing: border-box;
       background-color: #77736b;
@@ -664,6 +725,12 @@
     /* 得点表示画面の背景：黒鉄の枠の奥に歯車、中央はスレートの平面。文字やプレートより奥で、暗く抑える */
     #displayStage .st-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1.6s ease; }
     #displayStage .st-bg.ready { opacity: 1; }
+    /* 奥行きの層：周辺減光・微細な粒子・プレート列の背後のやわらかな陰。文字やプレートより奥 */
+    #displayStage .st-fx { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+    #displayStage .st-fx::before { content: ""; position: absolute; inset: 0;
+      background: radial-gradient(ellipse 58% 46% at 50% 56%, rgba(0, 0, 0, .3), rgba(0, 0, 0, 0) 100%),
+        radial-gradient(ellipse 78% 82% at 50% 50%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, .28) 82%, rgba(0, 0, 0, .62) 100%); }
+    #displayStage .st-fx::after { content: ""; position: absolute; inset: 0; background: var(--noise); background-size: 180px 180px; opacity: .35; mix-blend-mode: soft-light; }
     #displayStage .st-bg .ov-light { background: radial-gradient(ellipse 70% 74% at 50% 52%, rgba(0, 0, 0, .18) 30%, rgba(0, 0, 0, .3) 70%, rgba(0, 0, 0, .55) 100%); }
     #displayStage .ov-light { position: absolute; inset: 0; pointer-events: none;
       background: radial-gradient(ellipse 60% 72% at 50% 46%, rgba(0, 0, 0, 0) 38%, rgba(0, 0, 0, .42) 78%, rgba(0, 0, 0, .8) 100%); }
@@ -718,7 +785,7 @@
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
       <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (32)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (33)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
@@ -875,6 +942,7 @@
   <!-- PC表示画面（スチームパンク）。操作画面とは独立した、表示専用のレイヤー -->
   <div id="displayStage" aria-live="off">
     <div class="st-bg" id="stBg" aria-hidden="true"></div>
+    <div class="st-fx" aria-hidden="true"></div>
     <div class="st-top">
       <div class="st-title"><span id="stTitle"></span><div class="st-sub" id="stSub"></div></div>
       <button id="stExitBtn" class="st-exit" type="button">操作画面へ戻る</button>
@@ -1663,19 +1731,64 @@
         if (m100 >= 11 && m100 <= 13) return n + 'th';
         return n + (m10 === 1 ? 'st' : m10 === 2 ? 'nd' : m10 === 3 ? 'rd' : 'th');
       }
-      function gearPath(teeth, rOut, rIn) {
-        let d = ''; const step = 2 * Math.PI / teeth;
+      function gearPath(teeth, rOut, rIn, ph) {
+        let d = ''; const step = 2 * Math.PI / teeth, p0 = (ph || 0) * Math.PI / 180;
         for (let i = 0; i < teeth; i++) {
-          const a = i * step;
+          const a = p0 + i * step;
           [[rIn, a - step * .30], [rOut, a - step * .17], [rOut, a + step * .17], [rIn, a + step * .30]].forEach(([r, t], j) => {
             d += (i === 0 && j === 0 ? 'M' : 'L') + (r * Math.cos(t)).toFixed(2) + ' ' + (r * Math.sin(t)).toFixed(2) + ' ';
           });
         }
         return d + 'Z';
       }
+      // 得点の歯車（viewBox 120 = 格納部の幅）。大歯車 32枚・小歯車 8枚、モジュールをそろえ中心間距離 = ピッチ円の和。
+      // 小歯車は大歯車の歯溝に歯が向く角度（22.5°）で置くので、回転比 −4 倍で回すと噛み合ったまま動く。
+      const GM = 50 / 17, GN = 32, PN = 8;
+      let gearUid = 0;
       function gearSvg() {
-        return `<svg class="gear" viewBox="-60 -60 120 120" aria-hidden="true">` +
-          `<path d="${gearPath(16, 58, 49)}" fill="#B89B5E" stroke="#8A7240" stroke-width="1" stroke-linejoin="round"/></svg>`;
+        const u = 'g' + (++gearUid), rp = GM * GN / 2, ro = rp + GM, rr = rp - 1.25 * GM, rim = rr - 4.8;
+        const ring = (r) => `M${r} 0A${r} ${r} 0 1 0 ${-r} 0A${r} ${r} 0 1 0 ${r} 0Z`;
+        let spokes = '', rivets = '', scratches = '';
+        for (let i = 0; i < 6; i++) {
+          const a = i * 60 + 30, c = Math.cos(a * Math.PI / 180), sn = Math.sin(a * Math.PI / 180);
+          const P = (w, r) => `${(-w * sn + r * c).toFixed(2)} ${(w * c + r * sn).toFixed(2)}`;
+          spokes += `<path d="M${P(4, 22)}L${P(5, rim + 1)}L${P(-5, rim + 1)}L${P(-4, 22)}Z"/>`;
+          rivets += `<circle cx="${(34.4 * c).toFixed(2)}" cy="${(34.4 * sn).toFixed(2)}" r="1.55"/>`;
+        }
+        for (let i = 0; i < 5; i++) { const a0 = i * 71 + 12, r = rim + 1.2 + (i % 3) * 1.1, a1 = a0 + 18 + i * 3, A = (d) => d * Math.PI / 180;
+          scratches += `<path d="M${(r * Math.cos(A(a0))).toFixed(2)} ${(r * Math.sin(A(a0))).toFixed(2)}A${r} ${r} 0 0 1 ${(r * Math.cos(A(a1))).toFixed(2)} ${(r * Math.sin(A(a1))).toFixed(2)}"/>`; }
+        const pin = (side) => {
+          const prp = GM * PN / 2, pro = prp + GM, prr = prp - 1.25 * GM;
+          return `<svg class="pin ${side}" viewBox="-16 -16 32 32" aria-hidden="true"><g class="pr"><g class="gspin">` +
+            `<path d="${gearPath(PN, pro, prr, 22.5)}" fill="url(#${u}b)" stroke="#3b2e16" stroke-width=".6" stroke-linejoin="round"/>` +
+            `<circle r="${(prr - 1.8).toFixed(2)}" fill="none" stroke="rgba(30,22,10,.55)" stroke-width=".7"/>` +
+            `<circle r="4.6" fill="#7f6a40" stroke="#2c2312" stroke-width=".6"/>` +
+            `<path d="${[0, 1, 2, 3, 4, 5].map(k => { const a = k * Math.PI / 3; return (k ? 'L' : 'M') + (3.1 * Math.cos(a)).toFixed(2) + ' ' + (3.1 * Math.sin(a)).toFixed(2); }).join('')}Z" fill="#2a2724" stroke="#0d0c0b" stroke-width=".5"/>` +
+            `<circle r="1.1" fill="#151413"/></g></g></svg>`;
+        };
+        return `<svg class="bay" viewBox="-60 -60 120 120" aria-hidden="true">` +
+            `<rect x="-56.5" y="-56.5" width="113" height="113" fill="none" stroke="rgba(0,0,0,.55)" stroke-width=".7"/>` +
+            `<rect x="-56" y="-56" width="113" height="113" fill="none" stroke="rgba(255,244,220,.07)" stroke-width=".5"/>` +
+            `<g stroke="rgba(184,155,94,.32)" stroke-width=".7">${Array.from({ length: 48 }, (_, i) => { const a = i * 7.5 * Math.PI / 180, r1 = i % 6 === 0 ? 51.6 : 52.6;
+              return `<line x1="${(r1 * Math.cos(a)).toFixed(2)}" y1="${(r1 * Math.sin(a)).toFixed(2)}" x2="${(55 * Math.cos(a)).toFixed(2)}" y2="${(55 * Math.sin(a)).toFixed(2)}"/>`; }).join('')}</g>` +
+            `<g fill="url(#${u}r)" stroke="rgba(0,0,0,.5)" stroke-width=".4"><circle cx="-53" cy="-53" r="2.3"/><circle cx="53" cy="-53" r="2.3"/></g></svg>` +
+          pin('l') + pin('r') +
+          `<div class="gw"><svg class="gear" viewBox="-60 -60 120 120" aria-hidden="true"><defs>` +
+            `<radialGradient id="${u}b" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${ro.toFixed(2)}">` +
+              `<stop offset="0" stop-color="#a88d58"/><stop offset=".72" stop-color="#ad925c"/><stop offset=".86" stop-color="#97794a"/><stop offset=".94" stop-color="#7e6438"/><stop offset="1" stop-color="#5f4a27"/></radialGradient>` +
+            `<radialGradient id="${u}r" cx=".4" cy=".36" r=".7"><stop offset="0" stop-color="#d6c08c"/><stop offset=".5" stop-color="#8c7246"/><stop offset="1" stop-color="#3a2d15"/></radialGradient>` +
+            `<filter id="${u}w" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".09 .6" numOctaves="3" seed="${gearUid % 7}"/>` +
+              `<feColorMatrix values="0 0 0 0 .16 0 0 0 0 .11 0 0 0 0 .05 0 0 0 2.2 -1.05"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs>` +
+          `<g class="gspin">` +
+            `<path d="${gearPath(GN, ro, rr, 0)} ${ring(rim)}" fill="url(#${u}b)" fill-rule="evenodd" stroke="#3b2e16" stroke-width=".6" stroke-linejoin="round"/>` +
+            `<g fill="url(#${u}b)" stroke="#3b2e16" stroke-width=".5">${spokes}<circle r="25"/></g>` +
+            `<path d="${gearPath(GN, ro, rr, 0)} ${ring(rim)}" fill="#000" fill-rule="evenodd" filter="url(#${u}w)" opacity=".55"/>` +
+            `<circle r="${rim.toFixed(2)}" fill="none" stroke="rgba(25,18,8,.65)" stroke-width="1"/>` +
+            `<circle r="${(rim + 1.1).toFixed(2)}" fill="none" stroke="rgba(255,236,190,.16)" stroke-width=".6"/>` +
+            `<circle r="${(rr - .6).toFixed(2)}" fill="none" stroke="rgba(40,28,10,.4)" stroke-width=".8"/>` +
+            `<g fill="none" stroke="rgba(255,240,205,.18)" stroke-width=".35">${scratches}</g>` +
+            `<g fill="url(#${u}r)" stroke="rgba(20,14,6,.6)" stroke-width=".35">${rivets}</g>` +
+          `</g></svg></div>`;
       }
 
       // ---- 明るい石の質感をcanvasで生成（起動後、最初の表示時に1回だけ） ----
@@ -1788,10 +1901,11 @@
           `<div class="slot"></div><div class="unit">` +
           `<div class="nameplate"><span class="nm"></span><span class="stamp">失格</span></div>` +
           `<div class="gearplate">${gearSvg()}<div class="face"><span class="num">0</span></div></div><div class="miss"></div>` +
-          `<div class="shutter"><span class="rune"></span></div><div class="sframe"><div class="ring"></div></div></div>`;
+          `<div class="shutter"><span class="rune"></span></div><div class="sframe"><div class="ring"></div><i class="cl tl"></i><i class="cl tr"></i><i class="cl bl"></i><i class="cl br"></i></div></div>`;
         const v = { id: p.id, col, slot: col.querySelector('.slot'), unit: col.querySelector('.unit'),
           nm: col.querySelector('.nm'), plate: col.querySelector('.gearplate'), gear: col.querySelector('.gear'),
           face: col.querySelector('.face'), num: col.querySelector('.num'), miss: col.querySelector('.miss'),
+          pins: Array.from(col.querySelectorAll('.pin .pr')), pinAnims: [],
           shutter: col.querySelector('.shutter'), angle: 0, big: null, badge: '', badgeEl: null,
           shut: 'open', pending: null, anims: [] };
         v.shutter.style.setProperty('--chip', chipPath());
@@ -1813,7 +1927,7 @@
         v.anims.forEach(a => { try { a.cancel(); } catch (e) {} }); v.anims = [];
         const t = String(big);
         v.num.textContent = t;
-        v.face.style.setProperty('--fs', t.length <= 2 ? '1' : t.length === 3 ? '.8' : '.62');
+        v.face.style.setProperty('--fs', t.length <= 2 ? '1' : t.length === 3 ? '.72' : '.56');
       }
       // 歯車の回転は数字の切り替えとは別に管理する（数字側のcancelで歯車が途中で戻らないように）
       function curAngle(v) {
@@ -1831,7 +1945,13 @@
         v.gear.style.transform = `rotate(${a0}deg)`;
         const ga = v.gear.animate([{ transform: `rotate(${a0}deg)` }, { transform: `rotate(${a1}deg)` }], { duration, easing, fill: 'forwards' });
         v.gearAnim = ga;
-        ga.onfinish = () => { v.gear.style.transform = `rotate(${v.angle}deg)`; try { ga.cancel(); } catch (e) {} if (v.gearAnim === ga) v.gearAnim = null; };
+        // 小歯車：同じ時間・同じ緩急で、逆向きに歯数比（32/8）倍だけ回す
+        const r = -GN / PN;
+        v.pinAnims.forEach(a => { try { a.cancel(); } catch (e) {} });
+        v.pinAnims = v.pins.map(el => { el.style.transform = `rotate(${a0 * r}deg)`;
+          return el.animate([{ transform: `rotate(${a0 * r}deg)` }, { transform: `rotate(${a1 * r}deg)` }], { duration, easing, fill: 'forwards' }); });
+        ga.onfinish = () => { v.gear.style.transform = `rotate(${v.angle}deg)`; try { ga.cancel(); } catch (e) {} if (v.gearAnim === ga) v.gearAnim = null;
+          v.pins.forEach(el => { el.style.transform = `rotate(${v.angle * r}deg)`; }); v.pinAnims.forEach(a => { try { a.cancel(); } catch (e) {} }); v.pinAnims = []; };
       }
       function spin(v, dir, big) {
         v.anims.forEach(a => { try { a.cancel(); } catch (e) {} }); v.anims = [];
@@ -1856,7 +1976,7 @@
         v.anims.forEach(a => { try { a.cancel(); } catch (e) {} }); v.anims = [];
         const t = String(big);
         v.num.textContent = t;
-        v.face.style.setProperty('--fs', t.length <= 2 ? '1' : t.length === 3 ? '.8' : '.62');
+        v.face.style.setProperty('--fs', t.length <= 2 ? '1' : t.length === 3 ? '.72' : '.56');
         v.col.classList.add('sc-off');
         const t1 = later(() => {
           startGear(v, 300, GEAR_REVEAL_MS, 'cubic-bezier(.55,0,.2,1)');
@@ -2231,8 +2351,9 @@
           ...train(450, 1012, 36, 8, .05, [[26, -9.75], [36, 9.75], [26, -9.75], [36, 9.75]], 300, true),
           ...train(-108, 180, 36, 8, .02, [[26, 80.7], [36, 99.3], [26, 80.7]], 300, true),
           ...train(-108, 180, 36, 8, .02, [[26, 80.7], [36, 99.3], [26, 80.7]], 300, true, true)],
-        axles: false, keystone: false, nozzles: false, gauges: [], plinth: false,
-        pipes: [{ pts: [[54, 49], [1546, 49], [1546, 851], [54, 851], [54, 49]], closed: true, r: 6, mat: 'cu', bend: 14, ends: [0, 0],
+        axles: false, keystone: false, nozzles: false, gauges: [[125, 330, 26], [1475, 330, 26]], plinth: false,
+        // 圧力計：左右の銅管から短い枝管でつなぐ（4:3 では画面外。右上の「操作画面へ戻る」と重ならない高さ）
+        pipes: [{ pts: [[54, 330], [92, 330]], r: 4, mat: 'cu', ends: [0, 0], flanges: [[74, 330]] }, { pts: [[1546, 330], [1508, 330]], r: 4, mat: 'cu', ends: [0, 0], flanges: [[1526, 330]] },{ pts: [[54, 49], [1546, 49], [1546, 851], [54, 851], [54, 49]], closed: true, r: 6, mat: 'cu', bend: 14, ends: [0, 0],
           flanges: [[300, 49], [800, 49], [1300, 49], [300, 851], [800, 851], [1300, 851], [54, 250], [54, 650], [1546, 250], [1546, 650]], valves: [[54, 450], [1546, 450]] }]
       };
       // 舞台を描く仕事を小分けにして返す。終わると out.res に { bgC, fgC, shC, gears } が入る
