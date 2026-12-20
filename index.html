@@ -439,6 +439,19 @@
     .ctrl-timer .timer-num { margin: 0 6px 0 0; font-size: 2.4rem; }
     .ctrl-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .ctrl-actions button { padding: 10px 16px; font-size: 1rem; }
+    /* 問題CSV（読み込んだときだけ使う） */
+    .qa-card { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .qa-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .qa-row .grow { flex: 1; min-width: 0; }
+    .qa-now { font-size: .95rem; line-height: 1.5; }
+    .qa-now b { font-variant-numeric: tabular-nums; }
+    .qa-review { border: 2px solid var(--accent-strong); border-radius: 10px; padding: 12px; background: var(--panel-2); display: flex; flex-direction: column; gap: 10px; }
+    .qa-review .qa-text { font-size: 1.05rem; line-height: 1.6; }
+    .qa-review .qa-text .ans { float: right; margin-left: 1.2em; font-weight: 800; color: #d97706; text-align: right; }
+    .qa-review .qa-nav { display: flex; gap: 10px; flex-wrap: wrap; }
+    .qa-review .qa-nav button { padding: 12px 18px; font-size: 1.05rem; }
+    .qa-review .qa-nav #revNextBtn { flex: 1; min-width: 180px; font-size: 1.2rem; font-weight: 800; }
+    body.display-mode .qa-card { display: none !important; }
     .settings-overlay { position: fixed; inset: 0; z-index: 900; background: var(--bg); overflow-y: auto; }
     .settings-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
     .settings-body { max-width: 760px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -539,6 +552,23 @@
     #displayStage .st-sub:empty { display: none; }
     #displayStage .st-exit { position: absolute; right: 5cqw; top: 3cqh; font: inherit; font-size: 1.8cqh; color: var(--muted); cursor: pointer; background: none; border: 0; padding: .6cqh 1cqh; opacity: .35; transition: opacity .25s; }
     #displayStage .st-exit:hover { opacity: 1; }
+    /* 問題CSVを読み込んだとき：タイトルを左に寄せ、右上を問題文・正解の表示スペースにする（セット中は空白、振り返りのときだけ表示） */
+    #displayStage.has-q .st-top { left: 4cqw; right: auto; width: 40cqw; justify-content: flex-start; }
+    #displayStage.has-q .st-title { justify-content: flex-start; text-align: left; column-gap: 1.6cqw; }
+    #displayStage.has-q .st-title #stTitle { font-size: 5cqh; letter-spacing: .1em; }
+    #displayStage.has-q .st-exit { top: -3.8cqh; right: -51cqw; }   /* st-top を左に寄せたぶん、画面右上の端に置き直す */
+    #displayStage .st-qa { position: absolute; left: 47cqw; right: 4cqw; top: 4.2cqh; height: 16.4cqh; display: none; align-items: center; z-index: 3; }
+    #displayStage.has-q .st-qa { display: flex; }
+    #displayStage .st-qa .qa { margin: 0; width: 100%; font-size: var(--qfs, 3.2cqh); line-height: 1.42; font-weight: 700; letter-spacing: .04em; color: var(--text);
+      padding-left: 1.6cqh; border-left: .35cqh solid rgba(176, 141, 72, .55); text-shadow: 0 .2cqh .5cqh rgba(0, 0, 0, .6); }
+    #displayStage .st-qa .qa:empty { border-left-color: transparent; }
+    #displayStage .st-qa .qa .k { color: var(--brass); margin-right: .4em; }
+    /* 答えは問題文の最後の行の右端に。入りきらなければ次の行の右端へ（float: right の自然な回り込み） */
+    #displayStage .st-qa .qa .a { float: right; text-align: right; margin-left: 1.6em; font-weight: 900; color: #f0a64a; text-shadow: 0 0 1.2cqh rgba(240, 140, 40, .35), 0 .2cqh .5cqh rgba(0, 0, 0, .7); }
+    #displayStage .st-qa .qa .a .k { color: inherit; }
+    #displayStage .st-qa .qa::after { content: ""; display: block; clear: both; }
+    #displayStage .st-qa .qa.in { animation: qaIn .45s ease-out both; }
+    @keyframes qaIn { from { opacity: 0; transform: translateY(.8cqh); } to { opacity: 1; transform: none; } }
 
     #displayStage .st-row { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; justify-content: center; align-items: stretch; padding-top: calc(var(--ptop) - var(--slot) - var(--upad)); padding-bottom: var(--pbot); box-sizing: border-box; gap: calc(var(--cw) * .22); z-index: 2; }
     #displayStage .col { width: var(--uw); display: flex; flex-direction: column; align-items: center; }
@@ -757,7 +787,7 @@
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
       <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-20 (36)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-20 (37)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
@@ -820,6 +850,28 @@
         </div>
         <div class="ctrl-actions">
           <button id="elimBtn" class="btn-ng">セット終了</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card qa-card" id="qaCard">
+      <div class="qa-row">
+        <button id="csvBtn" type="button">問題CSVを読み込む</button>
+        <input id="csvInput" type="file" accept=".csv,text/csv" hidden />
+        <span id="csvInfo" class="muted grow">問題CSVは未読み込みです（読み込まなくても得点管理はそのまま使えます）</span>
+        <button id="csvClearBtn" type="button" style="display:none">問題を外す</button>
+      </div>
+      <div class="qa-row" id="qaNowRow" style="display:none">
+        <div class="qa-now grow" id="qaNow"></div>
+        <button id="throughBtn" type="button" class="btn-warn">スルー</button>
+      </div>
+      <div class="qa-review" id="qaReview" style="display:none">
+        <div class="lbl" id="qaRevHead"></div>
+        <div class="qa-text" id="qaRevText"></div>
+        <div class="qa-nav">
+          <button id="revPrevBtn" type="button">前の問題へ</button>
+          <button id="revNextBtn" type="button" class="btn-ng">次の問題へ</button>
+          <button id="revEndBtn" type="button">振り返り終了（表示を消す）</button>
         </div>
       </div>
     </div>
@@ -894,7 +946,7 @@
         </div>
       </div>
 
-      <div class="muted" style="text-align:center; font-size:0.75rem;">版 2026-12-20 (36)</div>
+      <div class="muted" style="text-align:center; font-size:0.75rem;">版 2026-12-20 (37)</div>
     </div>
   </div>
 
@@ -906,6 +958,7 @@
       <div class="st-title"><span id="stTitle"></span><div class="st-sub" id="stSub"></div></div>
       <button id="stExitBtn" class="st-exit" type="button">操作画面へ戻る</button>
     </div>
+    <div class="st-qa" id="stQa"><p class="qa" id="stQaText"></p></div>
     <div class="st-row" id="stRow"></div>
     <div class="st-hint">Esc：全画面（もう一度押すと解除）</div>
     <div class="ov" id="stOverlay"></div>
@@ -933,6 +986,12 @@
       defaultSeconds: 300,
       timerRunning: false,
       setEndSeq: 0, setEndLast: false, setEndElim: [], setEndWin: [],   // PC表示の演出用（タイムレースのセット終了イベント）
+      // 問題CSV（読み込んだときだけ使う。未読み込みなら questions は空で、得点管理だけが動く）
+      questions: [],             // [{ no: 問題番号, q: 問題文, a: 正解 }]
+      questionsName: '',         // 読み込んだファイル名
+      qIndex: 0,                 // 次に出題する問題（questions の添字）
+      setQStart: 0,              // 今のセットで最初に出題した問題の添字
+      review: null,              // セット終了後の振り返り { list: [添字...], pos: 何問目を表示中か }
       history: []
     });
 
@@ -967,7 +1026,10 @@
         setEndSeq: state.setEndSeq || 0,
         setEndLast: !!state.setEndLast,
         setEndElim: state.setEndElim || [],
-        setEndWin: state.setEndWin || []
+        setEndWin: state.setEndWin || [],
+        qIndex: state.qIndex || 0,
+        setQStart: state.setQStart || 0,
+        review: state.review || null
       }));
       state.history.push(snapshot);
       if (state.history.length > 50) state.history.shift();
@@ -1028,8 +1090,146 @@
       return sorted.slice(0, n).map(p => p.id);
     }
 
+    // =====================================================================
+    // 問題CSV：読み込み・出題カウント・セット終了後の振り返り
+    // =====================================================================
+    // RFC 4180 形式のCSVを読む（ダブルクォーテーションで囲んだ中のカンマ・改行・"" に対応）
+    function parseCsv(text) {
+      text = String(text).replace(/^\uFEFF/, '');
+      const rows = []; let row = [], field = '', i = 0, q = false;
+      const n = text.length;
+      while (i < n) {
+        const c = text[i];
+        if (q) {
+          if (c === '"') {
+            if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+            q = false; i++; continue;
+          }
+          field += c; i++; continue;
+        }
+        if (c === '"') { q = true; i++; continue; }
+        if (c === ',') { row.push(field); field = ''; i++; continue; }
+        if (c === '\r' || c === '\n') {
+          row.push(field); rows.push(row); row = []; field = '';
+          if (c === '\r' && text[i + 1] === '\n') i++;
+          i++; continue;
+        }
+        field += c; i++;
+      }
+      if (field !== '' || row.length) { row.push(field); rows.push(row); }
+      return rows;
+    }
+    // 1行目はヘッダーとして飛ばす。A列=問題番号 / B列=問題文 / C列=正解
+    function questionsFromCsv(text) {
+      return parseCsv(text).slice(1)
+        .map(r => ({ no: String(r[0] || '').trim(), q: String(r[1] || '').trim(), a: String(r[2] || '').trim() }))
+        .filter(x => x.q || x.a);
+    }
+    function hasQuestions() { return Array.isArray(state.questions) && state.questions.length > 0; }
+    function qLabel(i) {
+      const x = (state.questions || [])[i];
+      return x && x.no ? `第${x.no}問` : `${i + 1}問目`;
+    }
+    // 正解・誤答・スルー：問題文は表示せず、次の問題へカウントを進めるだけ
+    function advanceQuestion() {
+      if (!hasQuestions()) return;
+      if (state.review) state.review = null;   // 振り返りを閉じずに次のセットを始めた場合
+      if ((state.qIndex || 0) < state.questions.length) state.qIndex = (state.qIndex || 0) + 1;
+    }
+    // セット終了（ボタン or 制限時間終了）：このセットで出題した問題を1問目から振り返る
+    function startReview() {
+      if (!hasQuestions()) { state.review = null; return; }
+      const from = Math.max(0, Math.min(state.setQStart || 0, state.questions.length));
+      const to = Math.max(from, Math.min(state.qIndex || 0, state.questions.length));
+      state.setQStart = to;
+      if (to > from) state.review = { list: Array.from({ length: to - from }, (_, k) => from + k), pos: 0 };
+      // 出題がなければ、すでに出ている振り返り（制限時間終了で始めたもの）をそのまま残す
+    }
+    function reviewItem() {
+      const r = state.review;
+      if (!r || !Array.isArray(r.list) || !hasQuestions()) return null;
+      const idx = r.list[r.pos];
+      const x = state.questions[idx];
+      return x ? { ...x, idx, pos: r.pos, total: r.list.length } : null;
+    }
+
+    document.getElementById('csvBtn').onclick = () => document.getElementById('csvInput').click();
+    document.getElementById('csvInput').onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';   // 同じファイルを選び直しても読み込めるように
+      if (!file) return;
+      const fr = new FileReader();
+      fr.onload = () => {
+        let buf = fr.result, text;
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+        catch (err) { text = new TextDecoder('shift_jis').decode(buf); }   // Excelで保存したCSV（Shift_JIS）にも対応
+        const list = questionsFromCsv(text);
+        if (!list.length) { alert('問題を読み込めませんでした。1行目がヘッダー、A列=問題番号、B列=問題文、C列=正解 のCSVか確認してください。'); return; }
+        if (hasQuestions() && !confirm(`読み込み済みの問題（${state.questions.length}問）を、新しいCSV（${list.length}問）で上書きしますか？\n出題の位置は最初に戻ります。`)) return;
+        pushHistory();
+        state.questions = list;
+        state.questionsName = file.name;
+        state.qIndex = 0; state.setQStart = 0; state.review = null;
+        saveState();
+      };
+      fr.onerror = () => alert('ファイルを読み込めませんでした。');
+      fr.readAsArrayBuffer(file);
+    };
+    document.getElementById('csvClearBtn').onclick = () => {
+      if (!confirm('読み込んだ問題を外しますか？（得点はそのまま残ります）')) return;
+      state.questions = []; state.questionsName = '';
+      state.qIndex = 0; state.setQStart = 0; state.review = null;
+      saveState();
+    };
+    document.getElementById('throughBtn').onclick = () => {
+      if (!hasQuestions()) return;
+      pushHistory();
+      advanceQuestion();
+      saveState();
+    };
+    document.getElementById('revPrevBtn').onclick = () => {
+      const r = state.review; if (!r || r.pos <= 0) return;
+      state.review = { ...r, pos: r.pos - 1 }; saveState();
+    };
+    document.getElementById('revNextBtn').onclick = () => {
+      const r = state.review; if (!r) return;
+      state.review = r.pos + 1 < r.list.length ? { ...r, pos: r.pos + 1 } : null;   // 最後まで見たら表示を消す
+      saveState();
+    };
+    document.getElementById('revEndBtn').onclick = () => { state.review = null; saveState(); };
+
+    function renderQa() {
+      const has = hasQuestions();
+      const total = has ? state.questions.length : 0;
+      const qi = Math.min(state.qIndex || 0, total);
+      document.getElementById('csvInfo').textContent = has
+        ? `${state.questionsName || '問題CSV'}：${total}問　（このセット ${Math.max(0, qi - Math.min(state.setQStart || 0, qi))}問出題）`
+        : '問題CSVは未読み込みです（読み込まなくても得点管理はそのまま使えます）';
+      document.getElementById('csvBtn').textContent = has ? '別の問題CSVを読み込む' : '問題CSVを読み込む';
+      document.getElementById('csvClearBtn').style.display = has ? '' : 'none';
+      const item = reviewItem();
+      document.getElementById('qaNowRow').style.display = has && !item ? '' : 'none';
+      if (has && !item) {
+        const x = state.questions[qi];
+        document.getElementById('qaNow').innerHTML = x
+          ? `出題中：<b>${escapeHtml(qLabel(qi))}</b>（${qi + 1} / ${total}）　${escapeHtml(x.q)}　<span class="muted">A. ${escapeHtml(x.a)}</span>`
+          : '<b>用意した問題はすべて出題しました</b>';
+        document.getElementById('throughBtn').disabled = !x;
+      }
+      document.getElementById('qaReview').style.display = item ? '' : 'none';
+      if (item) {
+        document.getElementById('qaRevHead').textContent = `振り返り　${item.pos + 1} / ${item.total}（${qLabel(item.idx)}）`;
+        const html = `Q. ${escapeHtml(item.q)}<span class="ans">A. ${escapeHtml(item.a)}</span>`;
+        const el = document.getElementById('qaRevText');
+        if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+        document.getElementById('revPrevBtn').disabled = item.pos <= 0;
+        document.getElementById('revNextBtn').textContent = item.pos + 1 < item.total ? `次の問題へ（${item.pos + 2} / ${item.total}）` : '次の問題へ（最後なので表示を消す）';
+      }
+    }
+
     function render() {
       renderControl();
+      renderQa();
       if (Stage && document.body.classList.contains('display-mode')) Stage.update();
     }
     function renderControl() {
@@ -1145,6 +1345,7 @@
       const curSet = state.sets[state.currentSetIndex] || state.sets[0];
       if (!curSet) return;
       pushHistory();
+      advanceQuestion();
       if (isOk) {
         p.score += Number(curSet.ok) || 0;
         p.okCount += 1;
@@ -1241,6 +1442,7 @@
       state.setEndWin = winIds.slice();
       state.timerRunning = false;
       state.timerSeconds = state.defaultSeconds;
+      startReview();
       saveState();
     }
 
@@ -1385,6 +1587,7 @@
         p.score = 0; p.okCount = 0; p.ngCount = 0;
         p.eliminated = false; p.won = false; p.winOrder = 0;
       });
+      state.qIndex = 0; state.setQStart = 0; state.review = null;
       state.currentSetIndex = 0;
       state.setEndSeq = 0; state.setEndLast = false; state.setEndElim = []; state.setEndWin = [];
       state.timerRunning = false;
@@ -1441,8 +1644,9 @@
       saveState();
     }
     function doResetAll() {
-      if (!confirm('すべての点数・セット・脱落状態を初期化しますか？')) return;
-      state = defaultState();
+      if (!confirm('すべての点数・セット・脱落状態を初期化しますか？' + (hasQuestions() ? '（読み込んだ問題CSVは残ります）' : ''))) return;
+      const keepQ = { questions: state.questions || [], questionsName: state.questionsName || '' };
+      state = { ...defaultState(), ...keepQ };
       saveState();
     }
     ['roundResetBtn', 'mainRoundResetBtn'].forEach(id => { document.getElementById(id).onclick = doRoundReset; });
@@ -1459,12 +1663,14 @@
         state.setEndSeq = prev.setEndSeq; state.setEndLast = prev.setEndLast;
         state.setEndElim = prev.setEndElim; state.setEndWin = prev.setEndWin;
       }
+      if ('qIndex' in prev) { state.qIndex = prev.qIndex; state.setQStart = prev.setQStart; state.review = prev.review; }
       state.timerRunning = false;
       saveState();
     };
 
     document.getElementById('timerToggleBtn').onclick = () => {
       state.timerRunning = !state.timerRunning;
+      if (state.timerRunning) state.review = null;   // 次のセットを始めたら振り返りの表示は消す
       saveState();
     };
 
@@ -1489,6 +1695,7 @@
           saveState(isHost || connections.length > 0);
         } else {
           state.timerRunning = false;
+          startReview();   // 制限時間終了：このセットで出題した問題の振り返りを始める
           saveState();
         }
       }
@@ -2566,6 +2773,7 @@
         timers.forEach(t => clearTimeout(t)); timers.clear();
         views.clear(); row.innerHTML = ''; removeOverlay();
         prev = null; revealActive = false; revealTimer = null; ovDismissed = null;
+        qaKey = null;
       }
 
       // ---- メイン：render()のたびに呼ばれる ----
@@ -2625,7 +2833,33 @@
           updateShutter(v, p, cur, baseline || !pp, setEnd);
         });
         prev = cur;
+        updateQa();
       }
+      // ---- 右上の問題文・正解（問題CSVがあり、セット終了後の振り返り中だけ表示。セット中は空白） ----
+      const qaBox = $('stQa'), qaText = $('stQaText');
+      let qaKey = null;
+      function fitQa() {
+        // 枠の高さに収まるように文字の大きさを調整する（通常は2〜3行で折り返す）
+        if (!qaText.textContent) return;
+        const h = qaBox.clientHeight; if (!h) return;
+        let fs = 3.4;
+        qaText.style.setProperty('--qfs', fs + 'cqh');
+        while (fs > 1.6 && qaText.scrollHeight > h) { fs -= .2; qaText.style.setProperty('--qfs', fs.toFixed(1) + 'cqh'); }
+      }
+      function updateQa() {
+        root.classList.toggle('has-q', hasQuestions());
+        const item = reviewItem();
+        const key = item ? item.idx + '|' + item.q + '|' + item.a : '';
+        if (key === qaKey) return;
+        qaKey = key;
+        qaText.classList.remove('in');
+        if (!item) { qaText.innerHTML = ''; return; }
+        qaText.innerHTML = `<span class="k">Q.</span>${escapeHtml(item.q).replace(/\n/g, '<br>')}` +
+          `<span class="a"><span class="k">A.</span>${escapeHtml(item.a).replace(/\n/g, '<br>')}</span>`;
+        fitQa();
+        void qaText.offsetWidth; qaText.classList.add('in');
+      }
+      window.addEventListener('resize', fitQa);
       function applyScoresVisibility() {
         if (!prev) return;
         const visible = prev.last || revealActive;
