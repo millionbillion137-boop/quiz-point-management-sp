@@ -6,7 +6,7 @@
 const INIT_SQL = 'CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, v INTEGER NOT NULL, state TEXT NOT NULL, src TEXT, t INTEGER)';
 const WAIT_MS = 20000;
 const STEP_MS = 300;
-const MAX_STATE = 200000;
+const MAX_STATE = 600000;   // 問題CSVも状態に含めて同期するので大きめに（日本語1文字=3バイトでもD1の上限2MB未満）
 let ready = false;
 
 function json(body, status = 200) {

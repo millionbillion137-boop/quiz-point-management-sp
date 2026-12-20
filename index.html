@@ -419,8 +419,6 @@
     .badge-win { background: var(--badge-win-bg); color: var(--badge-win-fg); }
     .badge-rest { background: var(--badge-rest-bg); color: var(--badge-rest-fg); }
     .player-card.won { border-color: var(--won-border); }
-    .player-card.resting { opacity: 0.6; }
-    .sub-line { font-size: 0.9rem; font-weight: 700; color: var(--muted); min-height: 1.2em; }
     body.display-mode .badge-win,
     body.display-mode .badge-rest {
       position: absolute;
@@ -432,9 +430,6 @@
       z-index: 1;
     }
     body.display-mode .player-card.won .player-name { background: var(--d-win-bg); color: var(--d-win-fg); }
-    body.display-mode .player-card.resting { opacity: 1; }
-    body.display-mode .player-card.resting .player-name { background: var(--d-rest-bg); color: var(--d-rest-fg); text-shadow: none; }
-    body.display-mode .sub-line { text-align: center; font-size: 24cqw; color: var(--d-sub); }
     .lbl { color: var(--text); font-size: 0.95rem; }
     .icon-btn { padding: 7px 10px; line-height: 0; display: inline-flex; align-items: center; }
     .ctrl-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; }
@@ -444,6 +439,19 @@
     .ctrl-timer .timer-num { margin: 0 6px 0 0; font-size: 2.4rem; }
     .ctrl-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .ctrl-actions button { padding: 10px 16px; font-size: 1rem; }
+    /* 問題CSV（読み込んだときだけ使う） */
+    .qa-card { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .qa-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .qa-row .grow { flex: 1; min-width: 0; }
+    .qa-now { font-size: .95rem; line-height: 1.5; }
+    .qa-now b { font-variant-numeric: tabular-nums; }
+    .qa-review { border: 2px solid var(--accent-strong); border-radius: 10px; padding: 12px; background: var(--panel-2); display: flex; flex-direction: column; gap: 10px; }
+    .qa-review .qa-text { font-size: 1.05rem; line-height: 1.6; }
+    .qa-review .qa-text .ans { float: right; margin-left: 1.2em; font-weight: 800; color: #d97706; text-align: right; }
+    .qa-review .qa-nav { display: flex; gap: 10px; flex-wrap: wrap; }
+    .qa-review .qa-nav button { padding: 12px 18px; font-size: 1.05rem; }
+    .qa-review .qa-nav #revNextBtn { flex: 1; min-width: 180px; font-size: 1.2rem; font-weight: 800; }
+    body.display-mode .qa-card { display: none !important; }
     .settings-overlay { position: fixed; inset: 0; z-index: 900; background: var(--bg); overflow-y: auto; }
     .settings-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
     .settings-body { max-width: 760px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -529,19 +537,13 @@
       --slot: calc(var(--rowh) * .13); --upad: 1.9cqh;
       --ptop: 25cqh;      /* 名前プレートの上端：ルール名との余白を詰め、プレートを長くする */
       --pbot: 9cqh;       /* 下の余白：背景の枠と銅管に重ならないように */
-      --extra: 0cqh;      /* 歯車の下に誤答の✕が入るルールだけ加算 */
+      --extra: 0cqh;
       --ph: calc(100cqh - var(--pbot) - var(--ptop) - var(--uw) - var(--extra) - 3.1cqh);
       /* 微細なノイズ（鋳物・鉄板のざらつき）。SVGのfeTurbulenceで生成した黒い粒 */
       --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
       font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", "Times New Roman", serif;
       color: var(--text); background: var(--base);
     }
-    #displayStage[data-rule="nomx"] { --ptop: 20.5cqh; --extra: calc(.4cqh + var(--uw) * .26); }
-    /* ｎ〇ｍ×はプレートが高い位置から始まるので、ルール名を少し上げ、リーチ／勝ち抜けの札を少し小さく・枠の上に掛けて、ルール名と重ならないようにする */
-    #displayStage[data-rule="nomx"] .st-top { top: 2.6cqh; height: 15.6cqh; }
-    #displayStage[data-rule="nomx"] .badge { bottom: -1.8cqh; }
-    #displayStage[data-rule="nomx"] .badge.reach { font-size: min(calc(var(--uw) * .27), 4.2cqh); }
-    #displayStage[data-rule="nomx"] .badge.win { font-size: min(calc(var(--uw) * .42), 5cqh); }
     /* 上部：ルール名（文字だけ） */
     #displayStage .st-top { position: absolute; left: 0; right: 0; top: 4.2cqh; height: 15cqh; display: flex; align-items: center; justify-content: center; z-index: 3; }
     #displayStage .st-title { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; column-gap: 2.6cqw; text-align: center; }
@@ -550,6 +552,23 @@
     #displayStage .st-sub:empty { display: none; }
     #displayStage .st-exit { position: absolute; right: 5cqw; top: 3cqh; font: inherit; font-size: 1.8cqh; color: var(--muted); cursor: pointer; background: none; border: 0; padding: .6cqh 1cqh; opacity: .35; transition: opacity .25s; }
     #displayStage .st-exit:hover { opacity: 1; }
+    /* 問題CSVを読み込んだとき：タイトルを左に寄せ、右上を問題文・正解の表示スペースにする（セット中は空白、振り返りのときだけ表示） */
+    #displayStage.has-q .st-top { left: 4cqw; right: auto; width: 40cqw; justify-content: flex-start; }
+    #displayStage.has-q .st-title { justify-content: flex-start; text-align: left; column-gap: 1.6cqw; }
+    #displayStage.has-q .st-title #stTitle { font-size: 5cqh; letter-spacing: .1em; }
+    #displayStage.has-q .st-exit { top: -3.8cqh; right: -51cqw; }   /* st-top を左に寄せたぶん、画面右上の端に置き直す */
+    #displayStage .st-qa { position: absolute; left: 47cqw; right: 4cqw; top: 4.2cqh; height: 16.4cqh; display: none; align-items: center; z-index: 3; }
+    #displayStage.has-q .st-qa { display: flex; }
+    #displayStage .st-qa .qa { margin: 0; width: 100%; font-size: var(--qfs, 3.2cqh); line-height: 1.42; font-weight: 700; letter-spacing: .04em; color: var(--text);
+      padding-left: 1.6cqh; border-left: .35cqh solid rgba(176, 141, 72, .55); text-shadow: 0 .2cqh .5cqh rgba(0, 0, 0, .6); }
+    #displayStage .st-qa .qa:empty { border-left-color: transparent; }
+    #displayStage .st-qa .qa .k { color: var(--brass); margin-right: .4em; }
+    /* 答えは問題文の最後の行の右端に。入りきらなければ次の行の右端へ（float: right の自然な回り込み） */
+    #displayStage .st-qa .qa .a { float: right; text-align: right; margin-left: 1.6em; font-weight: 900; color: #f0a64a; text-shadow: 0 0 1.2cqh rgba(240, 140, 40, .35), 0 .2cqh .5cqh rgba(0, 0, 0, .7); }
+    #displayStage .st-qa .qa .a .k { color: inherit; }
+    #displayStage .st-qa .qa::after { content: ""; display: block; clear: both; }
+    #displayStage .st-qa .qa.in { animation: qaIn .45s ease-out both; }
+    @keyframes qaIn { from { opacity: 0; transform: translateY(.8cqh); } to { opacity: 1; transform: none; } }
 
     #displayStage .st-row { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; justify-content: center; align-items: stretch; padding-top: calc(var(--ptop) - var(--slot) - var(--upad)); padding-bottom: var(--pbot); box-sizing: border-box; gap: calc(var(--cw) * .22); z-index: 2; }
     #displayStage .col { width: var(--uw); display: flex; flex-direction: column; align-items: center; }
@@ -557,7 +576,6 @@
     #displayStage .unit { position: relative; flex: 1 1 auto; min-height: 0; width: var(--uw); padding: var(--upad) var(--upad) calc(var(--upad) + .8cqh); box-sizing: content-box; overflow: hidden; display: flex; flex-direction: column; gap: .4cqh; }
     /* 名前プレートと歯車の格納部の間は、石枠の内側と同じ .4cqh にそろえる（余白を均一に） */
     #displayStage .unit.slam { animation: slam .7s linear 1; animation-delay: 1.62s; }
-    #displayStage .unit.slam.slow { animation: slam .9s linear 1; animation-delay: 2.92s; }
     @keyframes slam { 0%,100% { transform: translate(0,0); } 15% { transform: translate(-.5cqh,.7cqh); } 30% { transform: translate(.5cqh,-.4cqh); } 48% { transform: translate(-.3cqh,.3cqh); } 66% { transform: translate(.25cqh,-.15cqh); } }
 
     /* 名前プレート：真鍮のベタ塗り */
@@ -566,9 +584,6 @@
       writing-mode: vertical-rl; text-orientation: upright; font-weight: 900; letter-spacing: .05em; white-space: nowrap;
       font-size: min(calc(var(--uw) * .5), calc(var(--ph) * .78 / var(--len, 6))); color: var(--base);
     }
-    #displayStage:not([data-rule="timerace"]) .col.won .nameplate { outline-color: var(--text); }   /* タイムレースでは白枠を出さない */
-    #displayStage .col.reach .nameplate { outline-color: var(--accent); }
-    #displayStage .col.fail .nameplate { background-color: var(--line); }
     /* 真鍮の名札：四隅の鋲と、縁から少し内側に刻んだ細い線（文字の領域には入れない） */
     #displayStage .unit .nameplate {
       --rv: radial-gradient(circle at 42% 38%, #d9c491 0, #9c8150 .14cqh, #5d4a28 .3cqh, rgba(20, 14, 6, .55) .36cqh, transparent .44cqh);
@@ -584,10 +599,6 @@
       content: ""; position: absolute; inset: 1.6cqh; pointer-events: none;
       border: .14cqh solid rgba(70, 52, 22, .42); box-shadow: 0 .14cqh 0 rgba(255, 245, 215, .22), inset 0 .14cqh 0 rgba(255, 245, 215, .16);
     }
-    #displayStage .col.fail .nameplate::before { border-color: rgba(20, 22, 24, .35); }
-    #displayStage .col.fail .nm { color: var(--muted); }
-    #displayStage .stamp { position: absolute; left: 50%; top: 50%; display: none; white-space: nowrap; font-size: calc(var(--uw) * .3); font-weight: 900; letter-spacing: .12em; color: var(--accent); transform: translate(-50%,-50%) rotate(-14deg); background: var(--base); padding: .2em .5em; }
-    #displayStage .col.fail .stamp { display: block; }
 
     /* 得点の歯車：黒鉄の凹んだ格納部の中央に、スポーク付きの真鍮の歯車。下の二隅に噛み合う小歯車（軸ナット留め） */
     #displayStage .gearplate { position: relative; width: var(--uw); height: var(--uw); flex: none; transition: opacity .5s, transform .5s;
@@ -620,25 +631,6 @@
     #displayStage .num { transition: opacity .7s ease-out, transform .7s cubic-bezier(.2,1.25,.4,1); font-weight: 900; line-height: 1; font-size: calc(var(--uw) * .31 * var(--fs, 1)); color: var(--text); position: relative; font-variant-numeric: tabular-nums; }
     /* タイムレース：進行中は歯車だけを見せ、得点は伏せておく（セット終了で歯車が回って現れる） */
     #displayStage .col.sc-off .num { opacity: 0; transform: scale(.35); transition: opacity .35s, transform .35s; }
-
-    /* 誤答（ｎ〇ｍ×のみ）：歯車の下に、太い✕だけを横並びで。数字は出さない */
-    #displayStage .miss { flex: none; display: none; align-items: center; justify-content: center; gap: calc(var(--uw) * .06); height: calc(var(--uw) * .26); }
-    #displayStage .miss.on { display: flex; }
-    #displayStage .miss svg { width: min(calc(var(--uw) * .26), calc(var(--uw) * .92 / var(--m, 2))); height: auto; aspect-ratio: 1; flex: none; }
-    #displayStage .miss path { fill: none; stroke: var(--text); stroke-width: 5.5; stroke-linecap: butt; }
-
-    /* ステータス（リーチ／勝ち抜け順位） */
-    #displayStage .badge { position: absolute; left: 50%; bottom: -.9cqh; transform: translateX(-50%); white-space: nowrap; text-align: center; }
-    #displayStage .badge.reach { font-size: min(calc(var(--uw) * .27), 4.8cqh); line-height: 1.1; font-weight: 900; letter-spacing: .1em; padding: .2em .5em; color: var(--text); background: var(--accent); animation: reachPulse 1.4s ease-in-out infinite; }
-    #displayStage .badge.reach.entry { animation: reachIn .8s cubic-bezier(.2,.9,.3,1) both, reachPulse 1.4s ease-in-out .8s infinite; }
-    @keyframes reachIn { 0% { transform: translateX(-50%) translateY(-40%) scale(4) rotate(-10deg); opacity: 0; } 42% { transform: translateX(-50%) scale(.82); opacity: 1; }
-      58% { transform: translateX(-50%) scale(1.18) rotate(2deg); } 76% { transform: translateX(-50%) scale(.95); } 100% { transform: translateX(-50%) scale(1); } }
-    @keyframes reachPulse { 0%,100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
-    #displayStage .badge.win { font-size: min(calc(var(--uw) * .42), 5.8cqh); line-height: 1.1; font-weight: 900; font-style: italic; letter-spacing: .02em; z-index: 2; }
-    #displayStage .badge.win .t { display: inline-block; padding: .08em .5em; color: var(--base); background: var(--text); }
-    #displayStage .badge.win.entry { animation: winIn 1s cubic-bezier(.2,.9,.3,1) both; }
-    @keyframes winIn { 0% { transform: translateX(-50%) scale(0) rotate(-28deg); opacity: 0; } 34% { transform: translateX(-50%) scale(2.5) rotate(6deg); opacity: 1; }
-      52% { transform: translateX(-50%) scale(.85) rotate(-2deg); } 72% { transform: translateX(-50%) scale(1.25); } 100% { transform: translateX(-50%) scale(1) rotate(0); } }
 
     /* 石の扉（シャッター）：ザラついた明るい石・風化した欠け角。色の付いた光は使わない。質感の画像は起動時にcanvasで生成する */
     /* 石の外枠：常に表示。シャッターは枠の内側にあり、上枠の裏から下りてくる */
@@ -692,20 +684,11 @@
       content: ""; position: absolute; inset: 0; pointer-events: none;
       box-shadow: inset 0 0 3.6cqh .8cqh rgba(0, 0, 0, .5), inset 0 .4cqh .8cqh rgba(255, 252, 244, .18);
     }
-    #displayStage .shutter .rune { position: absolute; left: 0; right: 0; top: 36%; text-align: center; font-weight: 900; font-size: calc(var(--uw) * .6); color: rgba(30, 28, 25, .78);
-      text-shadow: 0 .22cqh 0 rgba(255, 252, 244, .3); display: none; z-index: 1; }
-    #displayStage .shutter[data-kind="rest"] .rune, #displayStage .shutter[data-kind="fail"] .rune { display: block; }
-    #displayStage .shutter .rune::before { content: "休"; }
-    /* ｎ〇ｍ×の失格：「失格」を縦に二文字刻む */
-    #displayStage .shutter[data-kind="fail"] .rune { top: 50%; transform: translateY(-50%); font-size: calc(var(--uw) * .5); line-height: 1.15; white-space: pre; }
-    #displayStage .shutter[data-kind="fail"] .rune::before { content: "失\A格"; }
     #displayStage .shutter.closed { transform: translateY(0); }
     /* 閉まるときは重くゆっくり、開くときは素早く */
     #displayStage .shutter.drop { animation: shDrop 2s cubic-bezier(.5, 0, .85, .5) both; }
-    #displayStage .shutter.drop-slow { animation: shDropSlow 3.6s cubic-bezier(.42, 0, .8, .5) both; }
     #displayStage .shutter.lift { animation: shLift .24s cubic-bezier(.15, .9, .3, 1) both; }
     @keyframes shDrop { 0% { transform: translateY(-103%); } 82% { transform: translateY(0); } 88% { transform: translateY(-2.4%); } 94% { transform: translateY(0); } 97% { transform: translateY(-.7%); } 100% { transform: translateY(0); } }
-    @keyframes shDropSlow { 0% { transform: translateY(-103%); } 6% { transform: translateY(-102%); } 82% { transform: translateY(0); } 88% { transform: translateY(-2.2%); } 94% { transform: translateY(0); } 97% { transform: translateY(-.6%); } 100% { transform: translateY(0); } }
     @keyframes shLift { 0% { transform: translateY(0); } 100% { transform: translateY(-103%); } }
     #displayStage .st-hint { position: absolute; right: 5cqw; bottom: 6.4cqh; font-size: 1.7cqh; letter-spacing: .08em; color: var(--muted); opacity: .4; z-index: 3; }
     #displayStage.fs .st-hint { display: none; }
@@ -804,7 +787,7 @@
       <button id="overlayConnectBtn" class="btn-accent">接続する</button>
       <button id="overlayRelayBtn" style="font-size:0.85rem">中継モードで接続（繋がらないとき）</button>
       <div id="overlayMsg" class="muted room-msg"></div>
-      <div class="muted" style="font-size:0.75rem">版：2026-12-17 (35)　※PCとスマホで同じ版か確認してください</div>
+      <div class="muted" style="font-size:0.75rem">版：2026-12-20 (37)　※PCとスマホで同じ版か確認してください</div>
       <div class="row" style="justify-content:center; margin:0;">
         <button id="overlayLocalBtn">同期せずに使う</button>
         <button id="overlayCloseBtn" style="display:none">閉じる</button>
@@ -866,9 +849,29 @@
           <button id="timerResetBtn">リセット</button>
         </div>
         <div class="ctrl-actions">
-          <button id="nextQBtn" class="btn-accent">次の問題へ</button>
           <button id="elimBtn" class="btn-ng">セット終了</button>
-          <button id="simpleEndBtn" class="btn-ng">試合終了（優勝を決める）</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card qa-card" id="qaCard">
+      <div class="qa-row">
+        <button id="csvBtn" type="button">問題CSVを読み込む</button>
+        <input id="csvInput" type="file" accept=".csv,text/csv" hidden />
+        <span id="csvInfo" class="muted grow">問題CSVは未読み込みです（読み込まなくても得点管理はそのまま使えます）</span>
+        <button id="csvClearBtn" type="button" style="display:none">問題を外す</button>
+      </div>
+      <div class="qa-row" id="qaNowRow" style="display:none">
+        <div class="qa-now grow" id="qaNow"></div>
+        <button id="throughBtn" type="button" class="btn-warn">スルー</button>
+      </div>
+      <div class="qa-review" id="qaReview" style="display:none">
+        <div class="lbl" id="qaRevHead"></div>
+        <div class="qa-text" id="qaRevText"></div>
+        <div class="qa-nav">
+          <button id="revPrevBtn" type="button">前の問題へ</button>
+          <button id="revNextBtn" type="button" class="btn-ng">次の問題へ</button>
+          <button id="revEndBtn" type="button">振り返り終了（表示を消す）</button>
         </div>
       </div>
     </div>
@@ -896,18 +899,6 @@
           <button id="themeDarkBtn" class="theme-btn">ナイトモード</button>
         </div>
         <div class="muted" style="margin-top:8px;">この端末だけの設定です（他の端末には同期されません）。</div>
-      </div>
-
-      <div class="card">
-        <div class="sec-title">ルール</div>
-        <select id="ruleSelect">
-          <option value="timerace">タイムレース</option>
-          <option value="nomx">ｎ〇ｍ×</option>
-          <option value="nomrest">ｎ〇ｍ休</option>
-          <option value="simple">＋/－</option>
-        </select>
-        <div id="ruleParams" class="row" style="margin-top:12px; margin-bottom:0"></div>
-        <div class="muted" style="margin-top:8px;">ルールを切り替えると、点数・勝ち抜け・脱落の状態がリセットされます。</div>
       </div>
 
       <div class="card" id="setupSetsCard">
@@ -955,7 +946,7 @@
         </div>
       </div>
 
-      <div class="muted" style="text-align:center; font-size:0.75rem;">版 2026-12-16 (21)</div>
+      <div class="muted" style="text-align:center; font-size:0.75rem;">版 2026-12-20 (37)</div>
     </div>
   </div>
 
@@ -967,6 +958,7 @@
       <div class="st-title"><span id="stTitle"></span><div class="st-sub" id="stSub"></div></div>
       <button id="stExitBtn" class="st-exit" type="button">操作画面へ戻る</button>
     </div>
+    <div class="st-qa" id="stQa"><p class="qa" id="stQaText"></p></div>
     <div class="st-row" id="stRow"></div>
     <div class="st-hint">Esc：全画面（もう一度押すと解除）</div>
     <div class="ov" id="stOverlay"></div>
@@ -975,16 +967,9 @@
   <script>
     var Stage;
     const STORAGE_KEY = 'quiz_time_race_state_v1';
-    const DEFAULT_RULES = {
-      nomx:    { n: 5, m: 2, cap: 0 },   // n回正解で勝ち抜け / m回誤答で失格 / cap=勝ち抜け上限人数（0=制限なし）
-      nomrest: { n: 5, m: 2, cap: 0 },   // n回正解で勝ち抜け / 誤答でm問休み / cap=勝ち抜け上限人数（0=制限なし）
-      simple:  { n: 1, m: 1 }    // 正解で＋n / 誤答で−m
-    };
     const defaultState = () => ({
-      rule: 'timerace',          // timerace | nomx | nomrest | simple
-      rules: JSON.parse(JSON.stringify(DEFAULT_RULES)),
+      rule: 'timerace',          // ルールはタイムレースのみ（古い版の端末との同期のために値だけ残す）
       tieMode: 'auto',           // auto | playoff（タイムレースの同点処理）
-      questionNo: 1,
       currentSetIndex: 0,
       sets: [
         { name: '第1セット', ok: 1, ng: -1, win: 0, elim: 2 },
@@ -1001,6 +986,12 @@
       defaultSeconds: 300,
       timerRunning: false,
       setEndSeq: 0, setEndLast: false, setEndElim: [], setEndWin: [],   // PC表示の演出用（タイムレースのセット終了イベント）
+      // 問題CSV（読み込んだときだけ使う。未読み込みなら questions は空で、得点管理だけが動く）
+      questions: [],             // [{ no: 問題番号, q: 問題文, a: 正解 }]
+      questionsName: '',         // 読み込んだファイル名
+      qIndex: 0,                 // 次に出題する問題（questions の添字）
+      setQStart: 0,              // 今のセットで最初に出題した問題の添字
+      review: null,              // セット終了後の振り返り { list: [添字...], pos: 何問目を表示中か }
       history: []
     });
 
@@ -1013,7 +1004,7 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return { ...defaultState(), ...JSON.parse(raw) };
+        if (raw) return { ...defaultState(), ...JSON.parse(raw), rule: 'timerace' };
       } catch (e) {}
       return defaultState();
     }
@@ -1028,8 +1019,6 @@
 
     function pushHistory() {
       const snapshot = JSON.parse(JSON.stringify({
-        rule: state.rule,
-        questionNo: state.questionNo,
         currentSetIndex: state.currentSetIndex,
         sets: state.sets,
         players: state.players,
@@ -1037,7 +1026,10 @@
         setEndSeq: state.setEndSeq || 0,
         setEndLast: !!state.setEndLast,
         setEndElim: state.setEndElim || [],
-        setEndWin: state.setEndWin || []
+        setEndWin: state.setEndWin || [],
+        qIndex: state.qIndex || 0,
+        setQStart: state.setQStart || 0,
+        review: state.review || null
       }));
       state.history.push(snapshot);
       if (state.history.length > 50) state.history.shift();
@@ -1098,65 +1090,156 @@
       return sorted.slice(0, n).map(p => p.id);
     }
 
-    // ルールごとの数値設定（n, m）
-    function getRuleParams(rule) {
-      return { ...(DEFAULT_RULES[rule] || {}), ...(((state.rules || {})[rule]) || {}) };
+    // =====================================================================
+    // 問題CSV：読み込み・出題カウント・セット終了後の振り返り
+    // =====================================================================
+    // RFC 4180 形式のCSVを読む（ダブルクォーテーションで囲んだ中のカンマ・改行・"" に対応）
+    function parseCsv(text) {
+      text = String(text).replace(/^\uFEFF/, '');
+      const rows = []; let row = [], field = '', i = 0, q = false;
+      const n = text.length;
+      while (i < n) {
+        const c = text[i];
+        if (q) {
+          if (c === '"') {
+            if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+            q = false; i++; continue;
+          }
+          field += c; i++; continue;
+        }
+        if (c === '"') { q = true; i++; continue; }
+        if (c === ',') { row.push(field); field = ''; i++; continue; }
+        if (c === '\r' || c === '\n') {
+          row.push(field); rows.push(row); row = []; field = '';
+          if (c === '\r' && text[i + 1] === '\n') i++;
+          i++; continue;
+        }
+        field += c; i++;
+      }
+      if (field !== '' || row.length) { row.push(field); rows.push(row); }
+      return rows;
     }
-    function ruleTitle() {
-      const r = state.rule || 'timerace';
-      const { n, m } = getRuleParams(r);
-      if (r === 'nomx') return `${n}〇${m}×`;
-      if (r === 'nomrest') return `${n}〇${m}休`;
-      if (r === 'simple') return `＋${n}/－${m}`;
-      return 'タイムレース';
+    // 1行目はヘッダーとして飛ばす。A列=問題番号 / B列=問題文 / C列=正解
+    function questionsFromCsv(text) {
+      return parseCsv(text).slice(1)
+        .map(r => ({ no: String(r[0] || '').trim(), q: String(r[1] || '').trim(), a: String(r[2] || '').trim() }))
+        .filter(x => x.q || x.a);
     }
-    // 勝ち抜けの上限人数（ｎ〇ｍ× と ｎ〇ｍ休 のみ。0は制限なし）
-    function winCap() {
-      const r = state.rule || 'timerace';
-      if (r !== 'nomx' && r !== 'nomrest') return 0;
-      return Math.max(0, Math.floor(Number(getRuleParams(r).cap)) || 0);
+    function hasQuestions() { return Array.isArray(state.questions) && state.questions.length > 0; }
+    function qLabel(i) {
+      const x = (state.questions || [])[i];
+      return x && x.no ? `第${x.no}問` : `${i + 1}問目`;
     }
-    function capReached() {
-      const cap = winCap();
-      return cap > 0 && state.players.filter(x => x.won).length >= cap;
+    // 正解・誤答・スルー：問題文は表示せず、次の問題へカウントを進めるだけ
+    function advanceQuestion() {
+      if (!hasQuestions()) return;
+      if (state.review) state.review = null;   // 振り返りを閉じずに次のセットを始めた場合
+      if ((state.qIndex || 0) < state.questions.length) state.qIndex = (state.qIndex || 0) + 1;
     }
-    function isResting(p) {
-      return (state.rule === 'nomrest') && (((p.rest || 0) > 0) || !!p.justWrong);
+    // セット終了（ボタン or 制限時間終了）：このセットで出題した問題を1問目から振り返る
+    function startReview() {
+      if (!hasQuestions()) { state.review = null; return; }
+      const from = Math.max(0, Math.min(state.setQStart || 0, state.questions.length));
+      const to = Math.max(from, Math.min(state.qIndex || 0, state.questions.length));
+      state.setQStart = to;
+      if (to > from) state.review = { list: Array.from({ length: to - from }, (_, k) => from + k), pos: 0 };
+      // 出題がなければ、すでに出ている振り返り（制限時間終了で始めたもの）をそのまま残す
+    }
+    function reviewItem() {
+      const r = state.review;
+      if (!r || !Array.isArray(r.list) || !hasQuestions()) return null;
+      const idx = r.list[r.pos];
+      const x = state.questions[idx];
+      return x ? { ...x, idx, pos: r.pos, total: r.list.length } : null;
+    }
+
+    document.getElementById('csvBtn').onclick = () => document.getElementById('csvInput').click();
+    document.getElementById('csvInput').onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';   // 同じファイルを選び直しても読み込めるように
+      if (!file) return;
+      const fr = new FileReader();
+      fr.onload = () => {
+        let buf = fr.result, text;
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+        catch (err) { text = new TextDecoder('shift_jis').decode(buf); }   // Excelで保存したCSV（Shift_JIS）にも対応
+        const list = questionsFromCsv(text);
+        if (!list.length) { alert('問題を読み込めませんでした。1行目がヘッダー、A列=問題番号、B列=問題文、C列=正解 のCSVか確認してください。'); return; }
+        if (hasQuestions() && !confirm(`読み込み済みの問題（${state.questions.length}問）を、新しいCSV（${list.length}問）で上書きしますか？\n出題の位置は最初に戻ります。`)) return;
+        pushHistory();
+        state.questions = list;
+        state.questionsName = file.name;
+        state.qIndex = 0; state.setQStart = 0; state.review = null;
+        saveState();
+      };
+      fr.onerror = () => alert('ファイルを読み込めませんでした。');
+      fr.readAsArrayBuffer(file);
+    };
+    document.getElementById('csvClearBtn').onclick = () => {
+      if (!confirm('読み込んだ問題を外しますか？（得点はそのまま残ります）')) return;
+      state.questions = []; state.questionsName = '';
+      state.qIndex = 0; state.setQStart = 0; state.review = null;
+      saveState();
+    };
+    document.getElementById('throughBtn').onclick = () => {
+      if (!hasQuestions()) return;
+      pushHistory();
+      advanceQuestion();
+      saveState();
+    };
+    document.getElementById('revPrevBtn').onclick = () => {
+      const r = state.review; if (!r || r.pos <= 0) return;
+      state.review = { ...r, pos: r.pos - 1 }; saveState();
+    };
+    document.getElementById('revNextBtn').onclick = () => {
+      const r = state.review; if (!r) return;
+      state.review = r.pos + 1 < r.list.length ? { ...r, pos: r.pos + 1 } : null;   // 最後まで見たら表示を消す
+      saveState();
+    };
+    document.getElementById('revEndBtn').onclick = () => { state.review = null; saveState(); };
+
+    function renderQa() {
+      const has = hasQuestions();
+      const total = has ? state.questions.length : 0;
+      const qi = Math.min(state.qIndex || 0, total);
+      document.getElementById('csvInfo').textContent = has
+        ? `${state.questionsName || '問題CSV'}：${total}問　（このセット ${Math.max(0, qi - Math.min(state.setQStart || 0, qi))}問出題）`
+        : '問題CSVは未読み込みです（読み込まなくても得点管理はそのまま使えます）';
+      document.getElementById('csvBtn').textContent = has ? '別の問題CSVを読み込む' : '問題CSVを読み込む';
+      document.getElementById('csvClearBtn').style.display = has ? '' : 'none';
+      const item = reviewItem();
+      document.getElementById('qaNowRow').style.display = has && !item ? '' : 'none';
+      if (has && !item) {
+        const x = state.questions[qi];
+        document.getElementById('qaNow').innerHTML = x
+          ? `出題中：<b>${escapeHtml(qLabel(qi))}</b>（${qi + 1} / ${total}）　${escapeHtml(x.q)}　<span class="muted">A. ${escapeHtml(x.a)}</span>`
+          : '<b>用意した問題はすべて出題しました</b>';
+        document.getElementById('throughBtn').disabled = !x;
+      }
+      document.getElementById('qaReview').style.display = item ? '' : 'none';
+      if (item) {
+        document.getElementById('qaRevHead').textContent = `振り返り　${item.pos + 1} / ${item.total}（${qLabel(item.idx)}）`;
+        const html = `Q. ${escapeHtml(item.q)}<span class="ans">A. ${escapeHtml(item.a)}</span>`;
+        const el = document.getElementById('qaRevText');
+        if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+        document.getElementById('revPrevBtn').disabled = item.pos <= 0;
+        document.getElementById('revNextBtn').textContent = item.pos + 1 < item.total ? `次の問題へ（${item.pos + 2} / ${item.total}）` : '次の問題へ（最後なので表示を消す）';
+      }
     }
 
     function render() {
       renderControl();
+      renderQa();
       if (Stage && document.body.classList.contains('display-mode')) Stage.update();
     }
     function renderControl() {
-      const rule = state.rule || 'timerace';
-      const isTR = rule === 'timerace';
-      const rp = getRuleParams(rule);
       const curSet = state.sets[state.currentSetIndex] || state.sets[0];
 
-      document.getElementById('dispSetLabel').textContent = isTR ? (curSet ? curSet.name : 'セット') : ruleTitle();
+      document.getElementById('dispSetLabel').textContent = curSet ? curSet.name : 'セット';
       document.getElementById('setRuleText').textContent =
         curSet ? `正解 ${curSet.ok >= 0 ? '+' : ''}${curSet.ok} / 誤答 ${curSet.ng}` : '';
 
-      // ルールに応じて表示するカードを切り替える
-      document.getElementById('ruleSelect').value = rule;
       document.getElementById('tieSelect').value = state.tieMode === 'playoff' ? 'playoff' : 'auto';
-      {
-        const cap = winCap();
-        const wonNow = state.players.filter(x => x.won).length;
-        document.getElementById('ctrlRule').textContent = isTR ? 'タイムレース' :
-          (cap > 0 ? `${ruleTitle()}　勝ち抜け ${wonNow}/${cap}名${wonNow >= cap ? '（上限到達）' : ''}` : ruleTitle());
-      }
-      document.getElementById('setCard').style.display = isTR ? '' : 'none';
-      document.getElementById('timerCard').style.display = isTR ? '' : 'none';
-      document.getElementById('elimBtn').style.display = isTR ? '' : 'none';
-      document.getElementById('setupSetsCard').style.display = isTR ? '' : 'none';
-      document.getElementById('nextQBtn').style.display = rule === 'nomrest' ? '' : 'none';
-      {
-        const sb = document.getElementById('simpleEndBtn');
-        sb.style.display = rule === 'simple' ? '' : 'none';
-        sb.textContent = simpleEnded() ? '試合を再開する' : '試合終了（優勝を決める）';
-      }
       const wN = curSet ? winCount(curSet) : 0;
       const eN = curSet ? elimCount(curSet) : 0;
       const endParts = [];
@@ -1168,30 +1251,6 @@
         : (endParts.length ? `セット終了時：${endParts.join('、')}` : 'セット終了時：勝ち抜け・脱落なし');
       document.getElementById('elimBtn').textContent = 'セット終了';
 
-      // n / m の入力欄（入力中にフォーカスが外れないよう、内容が変わった時だけ作り直す）
-      let paramsHtml = '';
-      const numIn = (key, val) =>
-        `<input class="big-in" type="number" min="1" value="${val}" onchange="updateRuleParam('${key}', this.value)" />`;
-      const capIn = (val) =>
-        `<input class="big-in" type="number" min="0" value="${val}" onchange="updateRuleParam('cap', this.value)" />`;
-      const capHtml = `<span class="lbl">　勝ち抜けの上限</span>${capIn(rp.cap || 0)}<span class="lbl">名（0で制限なし）</span>`;
-      if (rule === 'nomx') {
-        paramsHtml = `<span class="lbl">正解</span>${numIn('n', rp.n)}<span class="lbl">回で勝ち抜け</span>` +
-                     `<span class="lbl">　誤答</span>${numIn('m', rp.m)}<span class="lbl">回で失格</span>` + capHtml;
-      } else if (rule === 'nomrest') {
-        paramsHtml = `<span class="lbl">正解</span>${numIn('n', rp.n)}<span class="lbl">回で勝ち抜け</span>` +
-                     `<span class="lbl">　誤答すると</span>${numIn('m', rp.m)}<span class="lbl">問休み</span>` + capHtml;
-      } else if (rule === 'simple') {
-        paramsHtml = `<span class="lbl">正解 ＋</span>${numIn('n', rp.n)}<span class="lbl">点</span>` +
-                     `<span class="lbl">　誤答 －</span>${numIn('m', rp.m)}<span class="lbl">点</span>`;
-      }
-      const paramsEl = document.getElementById('ruleParams');
-      if (paramsEl.dataset.html !== paramsHtml) {
-        paramsEl.innerHTML = paramsHtml;
-        paramsEl.dataset.html = paramsHtml;
-      }
-      paramsEl.style.display = paramsHtml ? '' : 'none';
-
       const setSelect = document.getElementById('setSelect');
       const setOptHtml = state.sets.map((s, idx) => `<option value="${idx}">${escapeHtml(s.name)}</option>`).join('');
       if (setSelect.dataset.html !== setOptHtml) {
@@ -1202,8 +1261,7 @@
 
       const tStr = formatTime(state.timerSeconds);
       document.getElementById('timerDisplay').textContent = tStr;
-      document.getElementById('dispTimer').textContent =
-        isTR ? tStr : '';
+      document.getElementById('dispTimer').textContent = tStr;
       document.getElementById('timerToggleBtn').textContent = state.timerRunning ? '一時停止' : '開始';
       const secIn = document.getElementById('timerSecInput');
       if (document.activeElement !== secIn) secIn.value = state.defaultSeconds;
@@ -1213,30 +1271,17 @@
       state.players.forEach(p => {
         const out = !!p.eliminated;
         const won = !!p.won;
-        const resting = !out && !won && isResting(p);
-        const locked = out || won || resting || capReached();
+        const locked = out || won;
         const card = document.createElement('div');
-        card.className = 'player-card' + (out ? ' eliminated' : '') + (won ? ' won' : '') + (resting ? ' resting' : '');
-
-        let badge = '';
-        if (out) badge = `<span class="badge-elim">${isTR ? '脱落' : '失格'}</span>`;
-        else if (resting) badge = `<span class="badge-rest">休 ${p.rest || 0}</span>`;
-
-        let big, unit, sub = '';
-        if (rule === 'nomx' || rule === 'nomrest') {
-          big = p.okCount; unit = '○';
-          sub = `<div class="sub-line">${rule === 'nomx' ? `×${p.ngCount}/${rp.m}` : `×${p.ngCount}`}</div>`;
-        } else {
-          big = p.score; unit = 'pt';
-        }
+        card.className = 'player-card' + (out ? ' eliminated' : '') + (won ? ' won' : '');
+        const badge = out ? '<span class="badge-elim">脱落</span>' : '';
 
         card.innerHTML = `
           <div class="player-top">
             <div class="player-name">${escapeHtml(p.name)}</div>
             ${badge}
           </div>
-          <div class="score-num">${big} <span style="font-size:1rem;font-weight:600;">${unit}</span></div>
-          ${sub}
+          <div class="score-num">${p.score} <span style="font-size:1rem;font-weight:600;">pt</span></div>
           <div class="stats">正答: ${p.okCount} / 誤答: ${p.ngCount}</div>
           <div class="ox-buttons">
             <button class="btn-o" ${locked ? 'disabled' : ''} onclick="answer('${p.id}', true)">○</button>
@@ -1250,17 +1295,12 @@
         if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
       };
 
-      setHtml(document.getElementById('playerManageList'), state.players.map(p => {
-        const winBtn = (rule === 'nomx' || rule === 'nomrest')
-          ? `<button onclick="toggleWon('${p.id}')">${p.won ? '勝ち抜け解除' : '勝ち抜け'}</button>` : '';
-        return `
+      setHtml(document.getElementById('playerManageList'), state.players.map(p => `
         <div class="row">
           <input type="text" value="${escapeAttr(p.name)}" onchange="renamePlayer('${p.id}', this.value)" style="flex:1" />
-          ${winBtn}
-          <button onclick="toggleElim('${p.id}')">${p.eliminated ? '復帰' : (isTR ? '脱落切替' : '失格切替')}</button>
+          <button onclick="toggleElim('${p.id}')">${p.eliminated ? '復帰' : '脱落切替'}</button>
           <button onclick="removePlayer('${p.id}')">削除</button>
-        </div>`;
-      }).join(''));
+        </div>`).join(''));
 
       setHtml(document.getElementById('setManageList'), state.sets.map((s, idx) => `
         <div class="set-block">
@@ -1294,86 +1334,25 @@
     function escapeAttr(s) { return escapeHtml(s); }
 
     function markWon(p) {
-      if (capReached() && !p.won) return;   // 上限人数に達したら、それ以上は勝ち抜けにしない
       const order = state.players.filter(x => x.won).length + 1;
       p.won = true;
       p.winOrder = order;
     }
 
-    // ＋/－：試合終了ボタンで優勝者を決めた状態か
-    function simpleEnded() { return (state.rule || 'timerace') === 'simple' && !!state.setEndLast && (Number(state.setEndSeq) || 0) > 0; }
-
     window.answer = function(id, isOk) {
       const p = state.players.find(x => x.id === id);
-      if (!p || p.eliminated || p.won || isResting(p) || capReached()) return;
-      if (simpleEnded()) { alert('試合は終了しています。続ける場合は「試合を再開する」を押してください。'); return; }
-      const rule = state.rule || 'timerace';
-      if (rule === 'timerace') {
-        const curSet = state.sets[state.currentSetIndex] || state.sets[0];
-        if (!curSet) return;
-        pushHistory();
-        if (isOk) {
-          p.score += Number(curSet.ok) || 0;
-          p.okCount += 1;
-        } else {
-          p.score += Number(curSet.ng) || 0;
-          p.ngCount += 1;
-        }
+      if (!p || p.eliminated || p.won) return;
+      const curSet = state.sets[state.currentSetIndex] || state.sets[0];
+      if (!curSet) return;
+      pushHistory();
+      advanceQuestion();
+      if (isOk) {
+        p.score += Number(curSet.ok) || 0;
+        p.okCount += 1;
       } else {
-        const { n, m } = getRuleParams(rule);
-        pushHistory();
-        if (rule === 'simple') {
-          if (isOk) { p.score += n; p.okCount += 1; }
-          else { p.score -= m; p.ngCount += 1; }
-        } else if (rule === 'nomx') {
-          if (isOk) {
-            p.okCount += 1;
-            if (p.okCount >= n) markWon(p);
-          } else {
-            p.ngCount += 1;
-            if (p.ngCount >= m) p.eliminated = true;
-          }
-        } else if (rule === 'nomrest') {
-          if (isOk) {
-            p.okCount += 1;
-            if (p.okCount >= n) markWon(p);
-          } else {
-            p.ngCount += 1;
-            p.rest = m;          // 次の問題からm問休み
-            p.justWrong = true;  // この問題の間は回答不可
-          }
-        }
+        p.score += Number(curSet.ng) || 0;
+        p.ngCount += 1;
       }
-      saveState();
-    };
-
-    // n○m休：次の問題へ進める（休み中の人の残り休み数を1つ減らす）
-    window.nextQuestion = function() {
-      pushHistory();
-      state.questionNo = (state.questionNo || 1) + 1;
-      state.players.forEach(p => {
-        if (p.justWrong) p.justWrong = false;
-        else if ((p.rest || 0) > 0) p.rest -= 1;
-      });
-      saveState();
-    };
-
-    window.toggleWon = function(id) {
-      const p = state.players.find(x => x.id === id);
-      if (!p) return;
-      if (!p.won && capReached()) { alert('勝ち抜けの上限人数に達しています。'); return; }
-      pushHistory();
-      if (p.won) { p.won = false; p.winOrder = 0; }
-      else { markWon(p); p.eliminated = false; }
-      saveState();
-    };
-
-    window.updateRuleParam = function(key, val) {
-      const rule = state.rule || 'timerace';
-      if (rule === 'timerace') return;
-      const v = key === 'cap' ? Math.max(0, Math.floor(Number(val)) || 0) : Math.max(1, Math.floor(Number(val)) || 1);
-      state.rules = state.rules || {};
-      state.rules[rule] = { ...getRuleParams(rule), [key]: v };
       saveState();
     };
 
@@ -1426,9 +1405,7 @@
         ngCount: 0,
         eliminated: false,
         won: false,
-        winOrder: 0,
-        rest: 0,
-        justWrong: false
+        winOrder: 0
       });
       inp.value = '';
       saveState();
@@ -1465,6 +1442,7 @@
       state.setEndWin = winIds.slice();
       state.timerRunning = false;
       state.timerSeconds = state.defaultSeconds;
+      startReview();
       saveState();
     }
 
@@ -1492,25 +1470,6 @@
       if (opts.final) { done(pickChampion(pool), false); return; }
       done(dir === 'top' ? pickTopN(pool, count) : pickBottomN(pool, count), false);
     }
-
-    // ＋/－：その時点で最も点数の高い人を優勝にして、PC表示で優勝演出を出す。同点で並んだら全員を優勝（同時優勝）にする
-    document.getElementById('simpleEndBtn').onclick = () => {
-      if ((state.rule || 'timerace') !== 'simple') return;
-      if (simpleEnded()) {
-        if (!confirm('試合を再開しますか？（優勝の表示を取り消して、得点はそのまま続けます）')) return;
-        pushHistory(); state.setEndLast = false; state.setEndWin = []; saveState(); return;
-      }
-      const pool = state.players.filter(p => !p.eliminated);
-      if (!pool.length) return;
-      const top = Math.max(...pool.map(p => Number(p.score) || 0));
-      const winners = pool.filter(p => (Number(p.score) || 0) === top);
-      const nm = winners.map(p => p.name).join(' / ');
-      if (!confirm(`試合を終了します。\n優勝：${nm}（${top}点）${winners.length > 1 ? '\n※同点のため全員を優勝にします' : ''}`)) return;
-      pushHistory();
-      state.setEndSeq = (Number(state.setEndSeq) || 0) + 1;
-      state.setEndLast = true; state.setEndElim = []; state.setEndWin = winners.map(p => p.id);
-      saveState();
-    };
 
     document.getElementById('elimBtn').onclick = () => {
       const active = state.players.filter(p => !p.eliminated && !p.won);
@@ -1627,31 +1586,17 @@
       state.players.forEach(p => {
         p.score = 0; p.okCount = 0; p.ngCount = 0;
         p.eliminated = false; p.won = false; p.winOrder = 0;
-        p.rest = 0; p.justWrong = false;
       });
-      state.questionNo = 1;
+      state.qIndex = 0; state.setQStart = 0; state.review = null;
       state.currentSetIndex = 0;
       state.setEndSeq = 0; state.setEndLast = false; state.setEndElim = []; state.setEndWin = [];
       state.timerRunning = false;
       state.timerSeconds = state.defaultSeconds;
     }
-    document.getElementById('ruleSelect').onchange = (e) => {
-      const next = e.target.value;
-      if (next === (state.rule || 'timerace')) return;
-      if (!confirm('ルールを切り替えます。点数・勝ち抜け・脱落の状態をリセットします（名前と設定は残ります）。よろしいですか？')) {
-        e.target.value = state.rule || 'timerace';
-        return;
-      }
-      pushHistory();
-      resetRoundState();
-      state.rule = next;
-      saveState();
-    };
     document.getElementById('tieSelect').onchange = (e) => {
       state.tieMode = e.target.value === 'playoff' ? 'playoff' : 'auto';
       saveState();
     };
-    document.getElementById('nextQBtn').onclick = () => window.nextQuestion();
 
     // ---- 表示テーマ（ライト／ナイトモード）。この端末だけの設定 ----
     const MOON_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
@@ -1699,8 +1644,9 @@
       saveState();
     }
     function doResetAll() {
-      if (!confirm('すべての点数・セット・脱落状態を初期化しますか？')) return;
-      state = defaultState();
+      if (!confirm('すべての点数・セット・脱落状態を初期化しますか？' + (hasQuestions() ? '（読み込んだ問題CSVは残ります）' : ''))) return;
+      const keepQ = { questions: state.questions || [], questionsName: state.questionsName || '' };
+      state = { ...defaultState(), ...keepQ };
       saveState();
     }
     ['roundResetBtn', 'mainRoundResetBtn'].forEach(id => { document.getElementById(id).onclick = doRoundReset; });
@@ -1709,8 +1655,6 @@
     document.getElementById('undoBtn').onclick = () => {
       const prev = state.history.pop();
       if (!prev) return;
-      if (prev.rule) state.rule = prev.rule;
-      if (prev.questionNo != null) state.questionNo = prev.questionNo;
       state.currentSetIndex = prev.currentSetIndex;
       state.sets = prev.sets;
       state.players = prev.players;
@@ -1719,12 +1663,14 @@
         state.setEndSeq = prev.setEndSeq; state.setEndLast = prev.setEndLast;
         state.setEndElim = prev.setEndElim; state.setEndWin = prev.setEndWin;
       }
+      if ('qIndex' in prev) { state.qIndex = prev.qIndex; state.setQStart = prev.setQStart; state.review = prev.review; }
       state.timerRunning = false;
       saveState();
     };
 
     document.getElementById('timerToggleBtn').onclick = () => {
       state.timerRunning = !state.timerRunning;
+      if (state.timerRunning) state.review = null;   // 次のセットを始めたら振り返りの表示は消す
       saveState();
     };
 
@@ -1749,6 +1695,7 @@
           saveState(isHost || connections.length > 0);
         } else {
           state.timerRunning = false;
+          startReview();   // 制限時間終了：このセットで出題した問題の振り返りを始める
           saveState();
         }
       }
@@ -1774,11 +1721,6 @@
       const SCORE_SHOW_MS = 1300;  // 　　〃　　　　：回り始めてから得点が現れるまで
       const CHAMP_DELAY = 5400;    // 最終セット：得点表示から優勝演出まで
 
-      function ord(n) {
-        const m100 = n % 100, m10 = n % 10;
-        if (m100 >= 11 && m100 <= 13) return n + 'th';
-        return n + (m10 === 1 ? 'st' : m10 === 2 ? 'nd' : m10 === 3 ? 'rd' : 'th');
-      }
       function gearPath(teeth, rOut, rIn, ph) {
         let d = ''; const step = 2 * Math.PI / teeth, p0 = (ph || 0) * Math.PI / 180;
         for (let i = 0; i < teeth; i++) {
@@ -1905,43 +1847,29 @@
 
       // ---- スナップショット（stateから表示に必要な値だけを取り出す） ----
       function snapshot() {
-        const rule = state.rule || 'timerace';
-        const rp = getRuleParams(rule);
-        const isN = rule === 'nomx' || rule === 'nomrest';
-        const cap = winCap();
-        const wonCount = state.players.filter(x => x.won).length;
-        const capEnded = cap > 0 && wonCount >= cap;
         const seq = Number(state.setEndSeq) || 0;
         const last = !!state.setEndLast && seq > 0;
         const elimSet = new Set(state.setEndElim || []);
         const winSet = new Set(state.setEndWin || []);
         const players = state.players.map(p => {
           const out = !!p.eliminated, won = !!p.won;
-          const resting = rule === 'nomrest' && !out && !won && ((p.rest || 0) > 0 || !!p.justWrong);
-          const ok = p.okCount || 0, ng = p.ngCount || 0;
           return {
-            id: p.id, name: String(p.name || ''), big: isN ? ok : (p.score || 0), score: p.score || 0,
-            sub: rule === 'nomx' ? `${Math.min(ng, 12)}/${rp.m}` : '',
-            won, winOrder: p.winOrder || 0, out, resting, tr: rule === 'timerace',
-            reach: isN && rp.n >= 2 && !won && !out && ok === rp.n - 1,
-            fail: rule === 'nomx' && out,
-            trShut: rule === 'timerace' && out && !(last && elimSet.has(p.id))
+            id: p.id, name: String(p.name || ''), big: p.score || 0, score: p.score || 0,
+            won, out,
+            trShut: out && !(last && elimSet.has(p.id))
           };
         });
         let champs = [];
-        if (rule === 'timerace' && last && winSet.size) {
+        if (last && winSet.size) {
           champs = players.filter(p => winSet.has(p.id)).map(p => p.id);
-        } else if (rule === 'simple' && last && winSet.size) {
-          champs = players.filter(p => winSet.has(p.id)).map(p => p.id);
-        } else if (rule === 'timerace' && last) {
+        } else if (last) {
           const cand = players.filter(p => (!p.out && !p.won) || elimSet.has(p.id) || winSet.has(p.id));
           const pool = cand.length ? cand : players;
           const top = Math.max(...pool.map(p => p.score));
           champs = pool.filter(p => p.score === top).map(p => p.id);
         }
         const curSet = state.sets[state.currentSetIndex] || state.sets[0];
-        return { rule, rp, cap, wonCount, capEnded, seq, last, players, champs,
-                 title: rule === 'timerace' ? 'タイムレース' + (curSet ? '　' + curSet.name : '') : ruleTitle() };
+        return { seq, last, players, champs, title: 'タイムレース' + (curSet ? '　' + curSet.name : '') };
       }
 
       // ---- 列（プレイヤー）の生成 ----
@@ -1949,14 +1877,14 @@
         const col = document.createElement('div'); col.className = 'col';
         col.innerHTML =
           `<div class="slot"></div><div class="unit">` +
-          `<div class="nameplate"><span class="nm"></span><span class="stamp">失格</span></div>` +
-          `<div class="gearplate">${gearSvg()}<div class="face"><span class="num">0</span></div></div><div class="miss"></div>` +
-          `<div class="shutter"><span class="rune"></span></div><div class="sframe"><div class="ring"></div><i class="cl tl"></i><i class="cl tr"></i><i class="cl bl"></i><i class="cl br"></i></div></div>`;
+          `<div class="nameplate"><span class="nm"></span></div>` +
+          `<div class="gearplate">${gearSvg()}<div class="face"><span class="num">0</span></div></div>` +
+          `<div class="shutter"></div><div class="sframe"><div class="ring"></div><i class="cl tl"></i><i class="cl tr"></i><i class="cl bl"></i><i class="cl br"></i></div></div>`;
         const v = { id: p.id, col, slot: col.querySelector('.slot'), unit: col.querySelector('.unit'),
           nm: col.querySelector('.nm'), plate: col.querySelector('.gearplate'), gear: col.querySelector('.gear'),
-          face: col.querySelector('.face'), num: col.querySelector('.num'), miss: col.querySelector('.miss'),
+          face: col.querySelector('.face'), num: col.querySelector('.num'),
           pins: Array.from(col.querySelectorAll('.pin .pr')), pinAnims: [],
-          shutter: col.querySelector('.shutter'), angle: 0, big: null, badge: '', badgeEl: null,
+          shutter: col.querySelector('.shutter'), angle: 0, big: null,
           shut: 'open', pending: null, anims: [] };
         v.shutter.style.setProperty('--chip', chipPath());
         col.querySelector('.sframe').style.setProperty('--chip', chipPath());
@@ -2003,20 +1931,6 @@
         ga.onfinish = () => { v.gear.style.transform = `rotate(${v.angle}deg)`; try { ga.cancel(); } catch (e) {} if (v.gearAnim === ga) v.gearAnim = null;
           v.pins.forEach(el => { el.style.transform = `rotate(${v.angle * r}deg)`; }); v.pinAnims.forEach(a => { try { a.cancel(); } catch (e) {} }); v.pinAnims = []; };
       }
-      function spin(v, dir, big) {
-        v.anims.forEach(a => { try { a.cancel(); } catch (e) {} }); v.anims = [];
-        if (dir > 0) startGear(v, 180, 1900, 'cubic-bezier(.55,0,.25,1)');    // 加点：右回り（時計回り）に、ゆっくり重く
-        else startGear(v, -270, 440, 'cubic-bezier(.05,.75,.2,1)');          // 減点：左回り（反時計回り）に、素早く
-        const s = dir > 0 ? -1 : 1, delay = dir > 0 ? 520 : 60, d1 = dir > 0 ? 260 : 120;
-        const out = v.num.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: `translateY(${s * 80}%)`, opacity: 0 }], { duration: d1, delay, easing: 'ease-in', fill: 'forwards' });
-        v.anims.push(out);
-        out.onfinish = () => {
-          setNumStatic(v, big);
-          const inn = v.num.animate([{ transform: `translateY(${-s * 80}%)`, opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }],
-            { duration: dir > 0 ? 460 : 220, easing: 'cubic-bezier(.2,1.25,.4,1)' });
-          v.anims.push(inn);
-        };
-      }
       // タイムレースのセット終了：歯車がゆっくり重く右回りに回り、途中で得点が現れる
       function stopReveal(v) {
         (v.revT || []).forEach(clearTimer); v.revT = []; v.revealing = false;
@@ -2035,51 +1949,34 @@
         v.revT = [t1, t2];
       }
 
-      // ---- バッジ（リーチ / 勝ち抜け順位） ----
-      function setBadge(v, p, animate) {
-        const key = p.won && !p.tr ? 'win:' + ord(p.winOrder || 1) : p.reach ? 'reach' : '';   // タイムレースでは順位（1st など）を出さない
-        if (key === v.badge) return;
-        const was = v.badge; v.badge = key;
-        if (!key) { if (v.badgeEl) { v.badgeEl.remove(); v.badgeEl = null; } return; }
-        if (was.startsWith('win:') && key.startsWith('win:') && v.badgeEl) { v.badgeEl.querySelector('.t').textContent = key.slice(4); return; }
-        if (v.badgeEl) v.badgeEl.remove();
-        const el = document.createElement('div');
-        if (key === 'reach') { el.className = 'badge reach' + (animate ? ' entry' : ''); el.textContent = 'リーチ'; }
-        else { el.className = 'badge win' + (animate ? ' entry' : ''); el.innerHTML = `<span class="t">${key.slice(4)}</span>`; }
-        v.slot.appendChild(el); v.badgeEl = el;
-        if (animate) { v.slot.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-.5cqh,.6cqh)' }, { transform: 'translate(.5cqh,-.4cqh)' }, { transform: 'translate(0,0)' }], { duration: 380, delay: key === 'reach' ? 330 : 360 }); }
-      }
-
       // ---- シャッター ----
       function shutterClass(v, ...cls) {
-        const s = v.shutter; s.classList.remove('drop', 'drop-slow', 'lift'); void s.offsetWidth; cls.forEach(c => s.classList.add(c));
+        const s = v.shutter; s.classList.remove('drop', 'lift'); void s.offsetWidth; cls.forEach(c => s.classList.add(c));
       }
       function applyShutter(v, closed, kind, staticNow) {
         if (closed) {
           v.shut = 'closed'; v.shutter.dataset.kind = kind;
-          if (staticNow) { v.shutter.classList.remove('drop', 'drop-slow', 'lift'); v.shutter.classList.add('closed'); return; }
+          if (staticNow) { v.shutter.classList.remove('drop', 'lift'); v.shutter.classList.add('closed'); return; }
           v.shutter.classList.add('closed');
-          const slow = kind === 'cap';
-          shutterClass(v, slow ? 'drop-slow' : 'drop');
-          v.unit.classList.remove('slam', 'slow'); void v.unit.offsetWidth;
-          v.unit.classList.add('slam'); if (slow) v.unit.classList.add('slow');
-          later(() => v.unit.classList.remove('slam', 'slow'), slow ? 4000 : 2500);
+          shutterClass(v, 'drop');
+          v.unit.classList.remove('slam'); void v.unit.offsetWidth;
+          v.unit.classList.add('slam');
+          later(() => v.unit.classList.remove('slam'), 2500);
         } else {
           v.shut = 'open';
-          if (staticNow) { v.shutter.classList.remove('closed', 'drop', 'drop-slow', 'lift'); return; }
+          if (staticNow) { v.shutter.classList.remove('closed', 'drop', 'lift'); return; }
           v.shutter.classList.remove('closed');
           shutterClass(v, 'lift');
           later(() => { if (v.shut === 'open') v.shutter.classList.remove('lift'); }, 360);
         }
       }
       function updateShutter(v, p, cur, baseline, setEnd) {
-        const kind = cur.capEnded && !p.won ? 'cap' : p.resting ? 'rest' : p.fail ? 'fail' : 'elim';
-        const closed = (cur.capEnded && !p.won) || p.resting || p.fail || p.trShut;
-        if (closed) {
+        const kind = 'elim';
+        if (p.trShut) {
           if (v.shut === 'closed') { v.shutter.dataset.kind = kind; return; }
           if (v.pending) return;
           if (baseline) applyShutter(v, true, kind, true);
-          else if (kind === 'elim' && setEnd) v.pending = later(() => { v.pending = null; applyShutter(v, true, 'elim', false); }, SHUTTER_DELAY);
+          else if (setEnd) v.pending = later(() => { v.pending = null; applyShutter(v, true, 'elim', false); }, SHUTTER_DELAY);
           else applyShutter(v, true, kind, false);
         } else {
           if (v.pending) { clearTimer(v.pending); v.pending = null; }
@@ -2876,6 +2773,7 @@
         timers.forEach(t => clearTimeout(t)); timers.clear();
         views.clear(); row.innerHTML = ''; removeOverlay();
         prev = null; revealActive = false; revealTimer = null; ovDismissed = null;
+        qaKey = null;
       }
 
       // ---- メイン：render()のたびに呼ばれる ----
@@ -2888,29 +2786,21 @@
           if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
         }
         const cur = snapshot();
-        const baseline = !prev || prev.rule !== cur.rule;
+        const baseline = !prev;
         if (baseline && prev) { views.forEach(v => clearTimer(v.pending)); views.clear(); row.innerHTML = ''; }
         if (baseline) cancelReveal();
-        const setEnd = !baseline && cur.rule === 'timerace' && cur.seq > prev.seq;
+        const setEnd = !baseline && cur.seq > prev.seq;
         const undone = !baseline && cur.seq < prev.seq;
-        // ＋/－の試合終了：得点はもう見えているので、少し間をおいて優勝者を示す
-        const simpleEnd = !baseline && cur.rule === 'simple' && cur.last && cur.seq > prev.seq;
-        if (simpleEnd) {
-          clearTimer(revealTimer); removeOverlay(); ovDismissed = null; champHold = cur.seq;
-          later(() => { if (champHold === cur.seq) { champHold = null; markChamps(); } }, 400);
-          later(() => { if (state.setEndSeq === cur.seq && state.setEndLast && ovDismissed !== cur.seq) { const c2 = snapshot(); if (c2.champs.length) showChamps(c2); } }, 1900);
-        }
         if (undone) cancelReveal();
 
         syncColumns(cur);
         if (titleEl.textContent !== cur.title) titleEl.textContent = cur.title;
-        const subTxt = cur.cap > 0 ? `勝ち抜け　${cur.wonCount} / ${cur.cap} 名${cur.capEnded ? '　―　締切' : ''}` : '';
-        if (subEl.textContent !== subTxt) subEl.textContent = subTxt;
+        if (subEl.textContent) subEl.textContent = '';
 
         if (setEnd) {
           clearTimer(revealTimer); removeOverlay(); ovDismissed = null;
           revealActive = true;
-          if (!cur.last) revealTimer = later(() => { revealActive = false; revealTimer = null; applyScoresVisibility(cur.rule); }, REVEAL_MS);
+          if (!cur.last) revealTimer = later(() => { revealActive = false; revealTimer = null; applyScoresVisibility(); }, REVEAL_MS);
           else {
             // 全員の歯車が回り終わって得点が出そろってから、優勝者を示す（枠の強調→優勝プレート）
             const allShown = Math.min((cur.players.length - 1) * 170, 1200) + GEAR_REVEAL_MS + 300;
@@ -2919,12 +2809,10 @@
             later(() => { if (state.setEndSeq === cur.seq && ovDismissed !== cur.seq) { const c2 = snapshot(); if (c2.champs.length) showChamps(c2); } }, allShown + CHAMP_DELAY - 2600);
           }
         }
-        if (overlay.classList.contains('on') && ((cur.rule !== 'timerace' && cur.rule !== 'simple') || cur.seq !== champSeq || !cur.last)) removeOverlay();
+        if (overlay.classList.contains('on') && (cur.seq !== champSeq || !cur.last)) removeOverlay();
 
-        const tr = cur.rule === 'timerace';
-        const visible = !tr || cur.last || revealActive;      // 得点を見せてよい状態
+        const visible = cur.last || revealActive;      // 得点を見せてよい状態
         const prevMap = prev && !baseline ? new Map(prev.players.map(p => [p.id, p])) : null;
-        root.dataset.rule = cur.rule;
 
         cur.players.forEach((p, idx) => {
           const v = views.get(p.id);
@@ -2934,39 +2822,47 @@
           if (v.nm.textContent !== p.name) { v.nm.textContent = p.name; }
           v.col.style.setProperty('--len', String(len));
 
-          // 歯車の数字
-          if (v.big === null || !animate) { setNumStatic(v, p.big); }
-          else if (p.big !== v.big && !v.revealing) {
-            if (!tr) spin(v, p.big > v.big ? 1 : -1, p.big);
-            else setNumStatic(v, p.big);
-          }
+          // 歯車の数字（タイムレースは途中の得点を隠すので、回さずにそのまま置き換える）
+          if (v.big === null || !animate || (p.big !== v.big && !v.revealing)) setNumStatic(v, p.big);
           v.big = p.big;
-          if (v.missKey !== p.sub) {
-            v.missKey = p.sub;
-            if (p.sub) {
-              const [g, m] = p.sub.split('/').map(Number);
-              const mark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4L20 20M20 4L4 20"/></svg>';
-              v.miss.innerHTML = mark.repeat(g);
-              v.miss.style.setProperty('--m', String(Math.max(2, m)));
-              v.miss.classList.add('on');
-            }
-            else { v.miss.innerHTML = ''; v.miss.classList.remove('on'); }
-          }
           if (setEnd) revealGear(v, p.big, Math.min(idx * 170, 1200));
           else if (!v.revealing) v.col.classList.toggle('sc-off', !visible);
 
           v.col.classList.toggle('won', p.won);
-          v.col.classList.toggle('reach', p.reach);
-          v.col.classList.toggle('fail', p.fail);
           v.col.classList.toggle('champ', cur.champs.includes(p.id) && champHold !== cur.seq);
-          setBadge(v, p, animate);
           updateShutter(v, p, cur, baseline || !pp, setEnd);
         });
         prev = cur;
+        updateQa();
       }
-      function applyScoresVisibility(rule) {
+      // ---- 右上の問題文・正解（問題CSVがあり、セット終了後の振り返り中だけ表示。セット中は空白） ----
+      const qaBox = $('stQa'), qaText = $('stQaText');
+      let qaKey = null;
+      function fitQa() {
+        // 枠の高さに収まるように文字の大きさを調整する（通常は2〜3行で折り返す）
+        if (!qaText.textContent) return;
+        const h = qaBox.clientHeight; if (!h) return;
+        let fs = 3.4;
+        qaText.style.setProperty('--qfs', fs + 'cqh');
+        while (fs > 1.6 && qaText.scrollHeight > h) { fs -= .2; qaText.style.setProperty('--qfs', fs.toFixed(1) + 'cqh'); }
+      }
+      function updateQa() {
+        root.classList.toggle('has-q', hasQuestions());
+        const item = reviewItem();
+        const key = item ? item.idx + '|' + item.q + '|' + item.a : '';
+        if (key === qaKey) return;
+        qaKey = key;
+        qaText.classList.remove('in');
+        if (!item) { qaText.innerHTML = ''; return; }
+        qaText.innerHTML = `<span class="k">Q.</span>${escapeHtml(item.q).replace(/\n/g, '<br>')}` +
+          `<span class="a"><span class="k">A.</span>${escapeHtml(item.a).replace(/\n/g, '<br>')}</span>`;
+        fitQa();
+        void qaText.offsetWidth; qaText.classList.add('in');
+      }
+      window.addEventListener('resize', fitQa);
+      function applyScoresVisibility() {
         if (!prev) return;
-        const visible = rule !== 'timerace' || prev.last || revealActive;
+        const visible = prev.last || revealActive;
         views.forEach(v => { if (!v.revealing) v.col.classList.toggle('sc-off', !visible); });
       }
       $('stExitBtn').onclick = () => setDisplayMode(false);
@@ -3056,7 +2952,7 @@
     function applyRemoteState(s) {
       if (!s || typeof s !== 'object') return;
       const keepHistory = Array.isArray(s.history) ? s.history : (state.history || []);
-      state = { ...defaultState(), ...s, history: keepHistory };
+      state = { ...defaultState(), ...s, rule: 'timerace', history: keepHistory };   // 古い版の端末から別ルールが届いてもタイムレースとして扱う
       saveState(false);
     }
 
